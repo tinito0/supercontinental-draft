@@ -9,7 +9,7 @@ import { BIN_TO_EDIT, playerEditOps } from '../../pes/formats/pes2021/playerFiel
 import { opKey } from './opKeys.js';
 import { useCountries } from './useCountries.js';
 import { PesPlayerList } from './players/PesPlayerList.jsx';
-import { ProfileHeader, IdentityForm, PositionMap, StatGroups } from './players/PesPlayerProfile.jsx';
+import { ProfileHeader, IdentityForm, PositionMap, StatGroups, liveRating } from './players/PesPlayerProfile.jsx';
 import {
   POSITION_FIELDS, IDENTITY_FIELDS, FIELD_LABELS, TRAIT_GROUPS, EDIT_ONLY_GROUPS, fieldsInGroup, positionName, statGroups, statLabel,
 } from './players/playerFields.js';
@@ -18,6 +18,7 @@ import { fieldLabel, formatValue } from './players/playerLabels.js';
 import { YouthDraftToggle } from './players/YouthDraftToggle.jsx';
 import { useYouthDraft } from '../../hooks/useYouthDraft.js';
 import { scrollBehavior } from '../../utils/scrollBehavior.js';
+import { getStatAndOvrColorClass } from '../../utils/helpers.js';
 
 const MAX_RESULTS = 100;
 const DEFAULT_RESULTS = 50;
@@ -149,6 +150,15 @@ function editDifferences(table, edit, playerId) {
 function PlayerEditor({ pes, table, playerId, fieldOf, canEdit, modified, onApply, inEdit, appPlayer, countries, countryName, youthDraft }) {
   const [tab, setTab] = useState('ficha');
   const get = name => table.get(playerId, name);
+  // Values being typed in an attribute box, before Enter: the rating already counts them.
+  const [preview, setPreview] = useState({});
+  const previewField = (name, value) => setPreview(p => {
+    if (value == null) { if (!(name in p)) return p; const { [name]: _, ...rest } = p; return rest; }
+    return p[name] === value ? p : { ...p, [name]: value };
+  });
+  const rating = liveRating(get, preview);
+  // Rating when this player was opened: the badge shows how much the edits moved it.
+  const [baseRating] = useState(rating);
   const isModified = field => modified.has(opKey({ type: 'bin.player.set', target: { playerId }, field }));
   // A player that is also in the EDIT gets the same change there: the game reads the EDIT value of edited players.
   const commit = (field, value) => onApply(playerEditOps(playerId, field, value, { inEdit }));
@@ -177,7 +187,7 @@ function PlayerEditor({ pes, table, playerId, fieldOf, canEdit, modified, onAppl
   return (
     <div className="space-y-4">
       <Card>
-        <ProfileHeader playerId={playerId} get={get} appPlayer={appPlayer} countryName={countryName} />
+        <ProfileHeader playerId={playerId} get={get} appPlayer={appPlayer} countryName={countryName} rating={rating} baseRating={baseRating} />
         <div className="mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <p className="text-xs text-ink-2 max-w-[60ch]">
             {inEdit ? 'En Player.bin y en el EDIT: cada cambio se guarda en los dos.' : 'Solo en Player.bin.'}
@@ -211,9 +221,22 @@ function PlayerEditor({ pes, table, playerId, fieldOf, canEdit, modified, onAppl
           </Card>
         )}
 
+        {tab === 'atributos' && rating != null && (
+          // The header scrolls away while editing a long list of attributes: the rating stays in sight here.
+          <div className="sticky top-2 z-10">
+            <p className="flex items-center gap-2 rounded-xl border border-line/[0.14] bg-surface/95 backdrop-blur px-4 py-2 shadow-lg text-sm text-ink-2">
+              <span className="truncate font-semibold text-ink">{get('name')}</span>
+              <span className="ml-auto">Media</span>
+              <span key={rating} className={`num font-display text-lg font-bold px-1.5 rounded-md animate-in zoom-in-95 fade-in ${getStatAndOvrColorClass(rating)}`}>{rating}</span>
+              {rating !== baseRating && baseRating != null && (
+                <span className={`num text-xs font-bold ${rating > baseRating ? 'text-success-soft' : 'text-danger-soft'}`}>{rating > baseRating ? '+' : ''}{rating - baseRating}</span>
+              )}
+            </p>
+          </div>
+        )}
         {tab === 'atributos' && (
           <Card description={goalkeeper ? 'Ficha de arquero. Valores 40–99 como en el juego. Enter o salir del campo para aplicar.' : 'Valores 40–99 como en el juego. Enter o salir del campo para aplicar.'}>
-            <StatGroups {...shared} fields={table.fields} goalkeeper={goalkeeper} />
+            <StatGroups {...shared} fields={table.fields} goalkeeper={goalkeeper} onPreview={previewField} />
           </Card>
         )}
 
