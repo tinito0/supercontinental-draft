@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Supercontinental Draft se mudó</title>
+<script>
+  // The old Firebase Hosting copy of the app: every address goes to the same path on Vercel, which already maps the
+  // old draft paths (/marketplace, /pes, …) to /draft. The root was the draft, so it goes to /draft.
+  (function () {
+    var path = location.pathname === '/' ? '/draft' : location.pathname;
+    location.replace('https://supercontinental-draft.vercel.app' + path + location.search + location.hash);
+  })();
+</script>
+<noscript><meta http-equiv="refresh" content="0; url=https://supercontinental-draft.vercel.app/draft"></noscript>
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b0f17;color:#e6e9ef;font:16px/1.5 system-ui,sans-serif;text-align:center;padding:24px}a{color:#7aa7ff}</style>
+</head>
+<body>
+<p>La app se mudó a <a href="https://supercontinental-draft.vercel.app/draft">supercontinental-draft.vercel.app/draft</a>.<br>Si instalaste la app desde esta dirección, desinstalala y volvé a instalarla desde la nueva.</p>
+</body>
+</html>
