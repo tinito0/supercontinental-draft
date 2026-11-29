@@ -5,6 +5,7 @@ import {
   collection, doc, getDoc, getDocs, setDoc, deleteDoc, updateDoc, addDoc, onSnapshot,
   query, orderBy, writeBatch, serverTimestamp,
 } from 'firebase/firestore';
+import { orderSavedOps } from '../pes/conflicts.js';
 import { db } from '../config/firebase.js';
 import { APP_ID } from '../utils/constants.js';
 import { manifestKey } from '../pes/kits/kitAssetResolver.js';
@@ -94,11 +95,16 @@ const fromJson = (json, fallback) => (typeof json === 'string' ? JSON.parse(json
 
 function decodeOp(id, d) {
   const { valueJson, beforeJson, afterJson, ...rest } = d;
-  return { id, ...rest, value: fromJson(valueJson, d.value), before: fromJson(beforeJson, d.before), after: fromJson(afterJson, d.after) };
+  return {
+    id, ...rest, value: fromJson(valueJson, d.value), before: fromJson(beforeJson, d.before), after: fromJson(afterJson, d.after),
+    createdAtMs: d.createdAt?.toMillis?.(),
+  };
 }
 
+/** Saved operations in server order (commit time, then position in the save): see orderSavedOps. */
 export function subscribeOps(id, cb, onError) {
-  return onSnapshot(query(opsCol(id), orderBy('seq')), s => cb(s.docs.map(d => decodeOp(d.id, d.data()))), onError);
+  // A save still on its way has no server time yet: 'estimate' gives it the local one until the server answers.
+  return onSnapshot(query(opsCol(id), orderBy('seq')), s => cb(orderSavedOps(s.docs.map(d => decodeOp(d.id, d.data({ serverTimestamps: 'estimate' }))))), onError);
 }
 
 /**
@@ -114,7 +120,7 @@ export async function saveOps(id, ops, actor) {
       batch.set(op.clientId ? doc(opsCol(id), op.clientId) : doc(opsCol(id)), clean({
         type: op.type, target: op.target, field: op.field, key: op.key, slot: op.slot, ext: op.ext, asset: op.asset,
         valueJson: toJson(op.value), beforeJson: toJson(op.before), afterJson: toJson(op.after), batch: op.batch, clientId: op.clientId,
-        actorUid: actor.uid, actorRole: actor.role, state: 'saved',
+        actorUid: actor.uid, actorRole: actor.role, actorLabel: actor.label, state: 'saved',
         seq: now + i + k, createdAt: serverTimestamp(),
       }));
     });
