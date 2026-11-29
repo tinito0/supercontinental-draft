@@ -7,6 +7,8 @@ import {
   saveOps, discardOp, recordExport, listExports, saveValidation,
 } from '../services/pesWorkspaceService.js';
 import { uploadTexture, downloadTexture, uploadSource, downloadSource, deleteWorkspaceFiles } from '../services/pesTextureStorage.js';
+import { basedOnFor, findConflicts, resolveConflicts } from '../pes/conflicts.js';
+import { opKey } from '../components/pes/opKeys.js';
 import {
   getSource, putSource, deleteSource, getDraft, putDraft, clearDraft, getAsset, putAsset, resetLocalStore,
 } from '../pes/storage/localStore.js';
@@ -235,7 +237,13 @@ export function usePesWorkspace({ userId, isAdmin }) {
     const applied = applyOperations(ws, ops, actor);
     // From draftsRef, not this render's `drafts`: two applies before a re-render (a color drag, Enter then
     // blur) must both stay, or the working copy holds a change that no draft records.
-    const next = [...draftsRef.current, ...applied.map(op => ({ ...op, clientId: crypto.randomUUID(), actorUid: userId, actorRole: actor.role, draftAt: new Date().toISOString() }))];
+    // group: the ops of one edit (a Player.bin change and its EDIT twin) are kept or dropped together.
+    // basedOn: the saved op this draft replaces, so saving can tell when someone else saved the same field since.
+    const group = crypto.randomUUID();
+    const next = [...draftsRef.current, ...applied.map(op => ({
+      ...op, clientId: crypto.randomUUID(), group, basedOn: basedOnFor(op, savedOps, opKey),
+      actorUid: userId, actorRole: actor.role, draftAt: new Date().toISOString(),
+    }))];
     draftsRef.current = next;
     setDrafts(next);
     setEngineState(s => ({ ...s, version: s.version + 1 }));
@@ -246,7 +254,7 @@ export function usePesWorkspace({ userId, isAdmin }) {
       throw new Error(`El cambio se aplicó, pero este navegador no pudo guardar el borrador (${e?.message || 'almacenamiento no disponible'}): guardá los cambios antes de recargar.`);
     }
     return applied;
-  }, [engineState.ws, actor, activeId, userId]);
+  }, [engineState.ws, actor, activeId, userId, savedOps]);
 
   /** Registers texture bytes so a kit.texture.set operation can reference them. */
   const registerAsset = useCallback(async bytes => {
@@ -256,9 +264,27 @@ export function usePesWorkspace({ userId, isAdmin }) {
     return sha;
   }, []);
 
-  const saveDrafts = useCallback(async () => {
-    const captured = draftsRef.current;
+  /**
+   * @param {Record<string, 'mine'|'theirs'>} [choices] answers to a PesConflictError, by conflict key.
+   */
+  const saveDrafts = useCallback(async (choices = undefined) => {
+    let captured = draftsRef.current;
     if (!captured.length) return;
+    // Someone saved a field this browser also changed: ask which value stays (throws PesConflictError).
+    const conflicts = findConflicts(captured, savedOps, opKey);
+    if (conflicts.length) {
+      // A button that passes its click event straight through is not an answer.
+      const answers = choices && typeof choices === 'object' && !('nativeEvent' in choices) ? choices : {};
+      const kept = resolveConflicts(captured, conflicts, answers);
+      if (kept.length !== captured.length) {
+        draftsRef.current = kept;
+        await putDraft(activeId, kept);
+        setDrafts(kept);
+        setRebuildKey(k => k + 1);
+        captured = kept;
+        if (!captured.length) return;
+      }
+    }
     // A draft that no longer applies would go to everyone's shared history broken.
     const capturedIds = new Set(captured.map(d => d.clientId));
     const failing = engineState.failures.filter(f => capturedIds.has(f.op?.clientId));

@@ -99,6 +99,13 @@ screens/PesWorkspaceScreen.jsx + components/pes/*   /pes route (lazy chunk)
 (IndexedDB, per browser). Every user rebuilds the same state; sources are matched by SHA-256 so nobody applies the
 history to a different database. Binaries are never stored in Firestore or localStorage.
 
+**Several editors at once** (`pes/conflicts.js`): saved operations replay in server order (Firestore commit time,
+then position inside the save); `seq` alone came from each computer's clock. Each draft keeps `basedOn` (the last
+saved operation on the same field when it was made) and `group` (the ops of one edit, e.g. a Player.bin change and its
+EDIT twin). Saving compares: if someone saved that field since, with another value, the save stops with
+`PesConflictError` and `SaveConflictDialog` asks per edit «mine» (saved after theirs, it wins) or «theirs» (the
+whole edit is dropped). Squad adds and removals are not compared; one that no longer applies shows as a failure.
+
 **Operations** (`OP_TYPES` in `pes/permissions.js`): `bin.team.set`, `bin.player.set`, `bin.assignment.set|add|remove`,
 `edit.team.set`, `edit.player.set`, `edit.roster.number|player`, `edit.team.squad`, `edit.roster.remove`, `kit.set`,
 `kit.texture.set`. Payloads are stored in Firestore as JSON text (`valueJson`/`beforeJson`/`afterJson`) because

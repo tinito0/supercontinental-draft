@@ -1,22 +1,8 @@
 import React, { useState } from 'react';
 import { Save, Undo2, ShieldCheck, Download, Trash2 } from 'lucide-react';
 import { Card, Button, Pill, ErrorText, Issue, ConfirmAction, Disclosure, downloadBytes, plural } from './PesUi.jsx';
-
-const TYPE_LABEL = {
-  'bin.team.set': 'Equipo (BIN)', 'bin.player.set': 'Jugador (BIN)', 'bin.assignment.set': 'Asignación', 'bin.assignment.add': 'Alta en plantel',
-  'bin.assignment.remove': 'Baja de plantel', 'edit.team.set': 'Equipo (EDIT)', 'edit.player.set': 'Jugador (EDIT)', 'edit.roster.number': 'Dorsal (EDIT)',
-  'edit.roster.player': 'Plantel (EDIT)', 'edit.team.squad': 'Plantel y táctica (EDIT)', 'edit.roster.remove': 'Baja (EDIT)',
-  'bin.coach.set': 'Entrenador (BIN)', 'bin.team.tactics': 'Táctica (BIN)', 'edit.coach.set': 'Entrenador (EDIT)', 'kit.set': 'Kit', 'kit.add': 'Kit nuevo', 'kit.texture.set': 'Textura de kit',
-};
-
-const fmt = v => (v == null ? 'vacío' : typeof v === 'object' ? JSON.stringify(v) : String(v));
-
-function describe(op) {
-  const t = op.target || {};
-  const where = t.playerId != null ? `jugador ${t.playerId}` : t.coachId != null ? `entrenador ${t.coachId}` : t.assignmentId != null ? `fila ${t.assignmentId}` : t.kit ? `equipo ${t.teamId} · ${t.kit}` : `equipo ${t.teamId}${t.slot != null ? ` · lugar ${t.slot}` : ''}`;
-  const what = op.field || op.key || op.slot || '';
-  return `${where}${what ? ` · ${what}` : ''}`;
-}
+import { TYPE_LABEL, describe, fmt } from './opDescribe.js';
+import { useConflictSave } from './SaveConflictDialog.jsx';
 
 /** One operation: what changed (type, target, before → after) and its row action. */
 function OpRow({ op, action }) {
@@ -58,6 +44,7 @@ export function PesChangesPanel({ pes }) {
   const run = fn => async () => { setError(null); try { await fn(); } catch (e) { setError(e); } };
   const canDiscard = op => caps.has('workspace.manage') || op.actorUid === actor?.uid;
   const busy = Boolean(pes.busy);
+  const { save, dialog: conflictDialog } = useConflictSave(pes);
 
   const doExport = run(async () => {
     const { zip, manifest } = await pes.exportZip();
@@ -68,6 +55,7 @@ export function PesChangesPanel({ pes }) {
   return (
     <div className="grid gap-4 lg:gap-6 xl:grid-cols-2 items-start">
       <ErrorText error={error} className="xl:col-span-2" />
+      {conflictDialog}
       {/* Discarding cannot be undone, so every discard asks in place first. */}
       <Card title="Sin guardar" description="Viven en este navegador (sobreviven a recargar). «Guardar» los agrega al historial compartido."
         actions={<>
@@ -76,7 +64,7 @@ export function PesChangesPanel({ pes }) {
               question={`¿Descartar los ${drafts.length} cambios sin guardar? No se puede deshacer.`}
               onConfirm={run(() => pes.discardDrafts())} />
           )}
-          <Button variant="primary" disabled={!drafts.length || busy} onClick={run(pes.saveDrafts)}>
+          <Button variant="primary" disabled={!drafts.length || busy} onClick={run(save)}>
             <Save className="w-4 h-4" aria-hidden="true" />Guardar{drafts.length > 0 && <span className="num">({drafts.length})</span>}
           </Button>
         </>}
