@@ -285,8 +285,8 @@ una fecha que el suizo ya había armado, al guardar no se vuelve a generar sola:
 Una ronda, una promesa por club, sin costo de presupuesto. Las promesas no se venden, no se liberan y no se
 pueden ofertar. Las que nadie elige quedan fuera del mercado común toda la temporada.
 
-1. **Editar las fichas.** En Editor PES → Jugadores, editá cada promesa (tiene que tener 17 a 21 años y OVR 50 a
-   60 en el juego original). El reglamento pide una media editada de 84 a 86.
+1. **Editar las fichas.** En Editor PES → Jugadores, editá cada promesa (tiene que tener 17 a 21 años y OVR 50 o
+   más en el juego original). El reglamento pide una media editada de 83 o más.
 2. **Marcar.** En la ficha de cada una, tocá **Marcar como promesa** (solo Super Admin).
 3. **Publicar.** En Editor PES → Promesas revisá la lista (12 a 40 jugadores, al menos uno por club) y tocá
    **Publicar al draft**. Desde ese momento el mercado las muestra con la ficha editada y no se pueden fichar.

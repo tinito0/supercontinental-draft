@@ -12,6 +12,7 @@ import { TeamList } from './TeamList.jsx';
 import { TeamHeader } from './TeamHeader.jsx';
 import { TeamSaveBar } from './TeamSaveBar.jsx';
 import { ReplacementWizard } from './ReplacementWizard.jsx';
+import { useConflictSave } from '../SaveConflictDialog.jsx';
 import { IdentitySection } from './sections/IdentitySection.jsx';
 import { StadiumSection } from './sections/StadiumSection.jsx';
 import { SquadSection } from './sections/SquadSection.jsx';
@@ -53,6 +54,7 @@ export function PesTeamWorkspace({ pes, teamId, onTeamChange, section, onSection
   const [sort, setSort] = useState('name');
   const [announce, setAnnounce] = useState('');
   const [mobileList, setMobileList] = useState(teamId == null);
+  const { save, dialog: conflictDialog } = useConflictSave(pes);
   // Master/detail on phones: focus follows the view so keyboard and screen reader users are not left on <body>.
   const focusOnShow = useRef(null);
 
@@ -177,7 +179,8 @@ function TeamDetail({
         )}
       </div>
       <TeamSaveBar teamCount={teamDrafts.length} totalCount={drafts.length} busy={pes.busy}
-        onSave={pes.saveDrafts} onDiscard={() => pes.discardDrafts(teamDrafts)} />
+        onSave={save} onDiscard={() => pes.discardDrafts(teamDrafts)} />
+      {conflictDialog}
     </section>
   );
 }

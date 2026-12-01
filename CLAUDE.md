@@ -31,8 +31,9 @@ firebase deploy --only firestore:rules   # rules only; project supercont-d62df
 GitHub Actions `tests` workflow instead. `vercel.json` holds headers, redirects and the SPA fallback; with `cleanUrls` the fallback must rewrite to
 `/`, not `/index.html` (that 404s every route). Don't deploy with the Vercel CLI: the build (~44k files, mostly
 `fotos_jugadores`) exceeds its upload limits. The `VITE_*` env vars live in the Vercel project settings. Firebase
-still provides Auth, Firestore, rules and Storage; Firebase Hosting (`supercont-d62df.web.app`) is a frozen
-pre-migration build, so don't deploy hosting there. If the site domain changes, update `SITE_URL` in
+still provides Auth, Firestore, rules and Storage. Firebase Hosting (`supercont-d62df.web.app`) only serves
+`legacy-hosting/`: a page that sends every old address to Vercel and a service worker that removes the old app's
+(Actions → deploy-legacy-hosting). Never deploy the app there; the root `firebase.json` hosting block is unused. If the site domain changes, update `SITE_URL` in
 `utils/sharePages.js`, the canonical/`og:` tags in `index.html`, `LEGACY_HOSTS` in `utils/overlayPopup.js`, the
 Firebase Auth authorized domains and the Supabase secrets `MARKET_ALLOWED_ORIGINS`, `COMMUNITY_ALLOWED_ORIGINS` and
 `OVERLAY_SITE_URL`.

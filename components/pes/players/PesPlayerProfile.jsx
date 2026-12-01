@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
+import { playerRating, RATING_FIELDS } from '../../../pes/rating.js';
 import { Lock, UserRound } from 'lucide-react';
 import { FieldInput, ConfidenceBadge, ModifiedDot } from '../PesUi.jsx';
 import { fieldRange } from '../../../pes/core/fields.js';
 import { getStatAndOvrColorClass, getPosColor, getPosColorClass, getFlagUrl } from '../../../utils/helpers.js';
 import {
-  POSITION_FIELDS, APTITUDE_LABEL, POSITION_OPTIONS, IDENTITY_FIELDS, FIELD_LABELS,
+  POSITION_FIELDS, APTITUDE_LABEL, POSITION_OPTIONS, PLAYING_STYLE_OPTIONS, IDENTITY_FIELDS, FIELD_LABELS,
   positionName, statGroups, statLabel, statTone,
 } from './playerFields.js';
 
@@ -27,11 +28,24 @@ export function PlayerPhoto({ id, name, className = '' }) {
   );
 }
 
-/** Header in the style of PlayerModal: photo, OVR of the draft, name, position, nationality and body. */
-export function ProfileHeader({ playerId, get, appPlayer, countryName }) {
+/**
+ * Rating at the registered position (pes/rating.js, the game's formula), from the current values plus the ones
+ * still being typed (`preview`), so it moves with every keystroke. null when a value is missing.
+ */
+export function liveRating(get, preview = {}) {
+  try {
+    return playerRating(Object.fromEntries(RATING_FIELDS.map(f => [f, preview[f] ?? get(f)])));
+  } catch {
+    return null;
+  }
+}
+
+/** Header in the style of PlayerModal: photo, live rating, name, position, nationality and body. */
+export function ProfileHeader({ playerId, get, appPlayer, countryName, rating, baseRating }) {
   const name = get('name') || appPlayer?.Name || `Jugador ${playerId}`;
   const pos = positionName(get('registeredPosition'));
-  const ovr = Number(appPlayer?.OVR_CALCULADO) || null;
+  const ovr = rating ?? (Number(appPlayer?.OVR_CALCULADO) || null);
+  const delta = rating != null && baseRating != null ? rating - baseRating : 0;
   const country = get('country');
   const facts = [
     get('age') != null && `${get('age')} años`,
@@ -44,8 +58,13 @@ export function ProfileHeader({ playerId, get, appPlayer, countryName }) {
       <div className="relative shrink-0">
         <PlayerPhoto id={playerId} name={name} className="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl border border-line/15" />
         {ovr && (
-          <span className={`absolute -bottom-2 -right-2 min-w-11 h-11 px-1.5 rounded-xl flex items-center justify-center font-display num text-2xl font-bold shadow-lg ${getStatAndOvrColorClass(ovr)}`}
-            title="Media del jugador en el draft">{ovr}</span>
+          // Keyed by value: each change re-enters the number, so the rating visibly reacts to the edit.
+          <span key={ovr} className={`absolute -bottom-2 -right-2 min-w-11 h-11 px-1.5 rounded-xl flex items-center justify-center font-display num text-2xl font-bold shadow-lg animate-in zoom-in-95 fade-in ${getStatAndOvrColorClass(ovr)}`}
+            title="Media en su posición registrada, con la fórmula del juego" aria-live="polite" aria-label={`Media ${ovr}`}>{ovr}</span>
+        )}
+        {delta !== 0 && (
+          <span className={`absolute -top-2 -right-2 px-1.5 h-6 rounded-md flex items-center num text-xs font-bold shadow bg-surface border ${delta > 0 ? 'border-success/40 text-success-soft' : 'border-danger/40 text-danger-soft'}`}
+            title={`Antes ${baseRating}`}>{delta > 0 ? `+${delta}` : delta}</span>
         )}
       </div>
       <div className="min-w-0">
@@ -93,6 +112,7 @@ export function IdentityForm({ fieldOf, get, canEdit, isModified, commit, countr
     country2: [{ id: 0, label: 'Ninguna' }, ...countryOptions],
     strongFootLeft: [{ id: 0, label: 'Derecho' }, { id: 1, label: 'Izquierdo' }],
     registeredPosition: POSITION_OPTIONS,
+    playingStyle: PLAYING_STYLE_OPTIONS,
   };
   return (
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -147,7 +167,7 @@ export function PositionMap({ fieldOf, get, canEdit, isModified, commit }) {
 }
 
 /** One attribute: Spanish name, bar on the stat colour scale, number input. */
-function StatRow({ field, value, canEdit, modified, onCommit }) {
+function StatRow({ field, value, canEdit, modified, onCommit, onPreview = () => {} }) {
   const [draft, setDraft] = useState(value);
   useEffect(() => { setDraft(value); }, [value]);
   const locked = isLocked(field, canEdit);
@@ -157,7 +177,13 @@ function StatRow({ field, value, canEdit, modified, onCommit }) {
   const pct = Math.max(4, Math.min(100, ((Number(value) - scaleMin) / (scaleMax - scaleMin)) * 100));
   const tone = statTone(field.name, value, getStatAndOvrColorClass);
   // Number('') is 0: a cleared field used to commit the minimum. Empty goes back to the value.
-  const commit = () => { const v = Number(draft); if (String(draft ?? '').trim() !== '' && Number.isFinite(v) && v !== value) onCommit(Math.max(min, Math.min(max, v))); else setDraft(value); };
+  const commit = () => { onPreview(null); const v = Number(draft); if (String(draft ?? '').trim() !== '' && Number.isFinite(v) && v !== value) onCommit(Math.max(min, Math.min(max, v))); else setDraft(value); };
+  // While typing, the header rating follows the value in the box (in range only: «9» on the way to «95» is not a value).
+  const type = raw => {
+    setDraft(raw);
+    const v = Number(raw);
+    onPreview(String(raw).trim() !== '' && Number.isFinite(v) && v >= min && v <= max ? v : null);
+  };
   return (
     <div className="grid grid-cols-[minmax(0,1fr)_3.25rem] items-center gap-x-3 py-1.5">
       <div className="min-w-0">
@@ -172,8 +198,8 @@ function StatRow({ field, value, canEdit, modified, onCommit }) {
       </div>
       <input type="number" inputMode="numeric" min={min} max={max} value={draft ?? ''} disabled={locked}
         aria-label={`${statLabel(field.name)} (${min}–${max})`}
-        onChange={e => setDraft(e.target.value)} onBlur={commit}
-        onKeyDown={e => { if (e.key === 'Enter') commit(); if (e.key === 'Escape') setDraft(value); }}
+        onChange={e => type(e.target.value)} onBlur={commit}
+        onKeyDown={e => { if (e.key === 'Enter') commit(); if (e.key === 'Escape') { setDraft(value); onPreview(null); } }}
         className={`${tone} w-full h-9 rounded-md text-center font-display num text-base font-bold border-0 outline-none transition-colors duration-fast
           focus-visible:ring-2 focus-visible:ring-accent-soft focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:opacity-80 disabled:cursor-not-allowed [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none`} />
     </div>
@@ -181,7 +207,7 @@ function StatRow({ field, value, canEdit, modified, onCommit }) {
 }
 
 /** Attribute groups of the player card (field players or goalkeepers). */
-export function StatGroups({ fields, get, canEdit, isModified, commit, goalkeeper }) {
+export function StatGroups({ fields, get, canEdit, isModified, commit, goalkeeper, onPreview = () => {} }) {
   const groups = statGroups(fields, goalkeeper);
   return (
     <div className="grid gap-x-8 gap-y-6 md:grid-cols-2 2xl:grid-cols-3">
@@ -189,7 +215,8 @@ export function StatGroups({ fields, get, canEdit, isModified, commit, goalkeepe
         <section key={title} aria-label={title}>
           <h3 className="eyebrow pb-2 mb-1 border-b border-line/[0.08]">{title}</h3>
           {list.map(f => (
-            <StatRow key={f.name} field={f} value={get(f.name)} canEdit={canEdit} modified={isModified(f.name)} onCommit={v => commit(f.name, v)} />
+            <StatRow key={f.name} field={f} value={get(f.name)} canEdit={canEdit} modified={isModified(f.name)} onCommit={v => commit(f.name, v)}
+              onPreview={v => onPreview(f.name, v)} />
           ))}
         </section>
       ))}

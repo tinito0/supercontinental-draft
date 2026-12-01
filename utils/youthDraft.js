@@ -50,7 +50,7 @@ export function candidateCheck(appPlayer) {
   return { eligible: true, reason: '' };
 }
 
-/** Whether the edited rating is in the 84–86 band the reglamento asks for. */
+/** Whether the edited rating is in the 83–99 range the reglamento asks for. */
 export const isEditedOvrInRange = ovr => ovr >= YOUTH_DRAFT_EDITED_MIN_OVR && ovr <= YOUTH_DRAFT_EDITED_MAX_OVR;
 
 /**
