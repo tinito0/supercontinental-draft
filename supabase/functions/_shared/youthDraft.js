@@ -6,8 +6,8 @@ export const YOUTH_DRAFT_MAX_AGE = 21;
 export const YOUTH_DRAFT_MIN_OVR = 50;
 export const YOUTH_DRAFT_MAX_OVR = 60;
 // The administration takes each prospect to 84–86 in the PES editor before the draft.
-export const YOUTH_DRAFT_EDITED_MIN_OVR = 84;
-export const YOUTH_DRAFT_EDITED_MAX_OVR = 86;
+export const YOUTH_DRAFT_EDITED_MIN_OVR = 83;
+export const YOUTH_DRAFT_EDITED_MAX_OVR = 85;
 export const YOUTH_DRAFT_MAX_POOL = 40;
 
 export const YOUTH_DRAFT_RULE_TEXT = `Edad ${YOUTH_DRAFT_MIN_AGE}-${YOUTH_DRAFT_MAX_AGE} y media original ${YOUTH_DRAFT_MIN_OVR}-${YOUTH_DRAFT_MAX_OVR}`;
