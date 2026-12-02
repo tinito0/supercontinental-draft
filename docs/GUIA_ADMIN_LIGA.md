@@ -165,6 +165,9 @@ equipo pendiente vacío en lugar de su club. Usá esta misma herramienta: pasale
 
 Administración → Equipos y usuarios → **Editar**: nombre, escudo, país, presupuesto y estadísticas manuales.
 
+- Al subir un escudo se guardan dos copias: una chica (512 px) para toda la web y una HD (hasta 1024 px) que solo
+  usa la imagen de fichaje de /mercado. Subí el escudo en la mejor calidad que tengas; la web no se pone más lenta.
+
 - El presupuesto que vale es `teams/{id}.budget` (el formulario lo guarda ahí).
 - La tabla del torneo y el overlay identifican a los clubes por nombre: al renombrar, el formulario los actualiza en
   la misma transacción y te dice dónde («También se renombró en el torneo y el overlay»).
@@ -305,6 +308,18 @@ pueden ofertar. Las que nadie elige quedan fuera del mercado común toda la temp
    grupo, orden y turnos; los ya elegidos siguen en sus planteles hasta el reinicio de temporada.
 
 Antes de usarlo por primera vez hay que publicar la función `market` y las reglas de Firestore (sección 7).
+
+## 10. Mercado de pases y fotos de fichajes
+
+/mercado muestra los pases de $30M o más (`STAR_SIGNING_MIN_PRICE` en `utils/starSignings.js`). Cada uno tiene
+**Imagen**: un post 4:5 o una historia 9:16 para descargar o compartir.
+
+Para que un jugador salga grande en su imagen, subile una foto en Administración → Web pública → **Fotos de
+fichajes** (solo el admin): buscá el jugador, elegí la foto y tocá **Guardar foto**.
+- Un PNG ya recortado se usa tal cual. Una foto con fondo (JPG o PNG) pasa por un recortador que corre en el
+  navegador; la primera vez baja el modelo (unos 25 MB) y después queda guardado. Revisá los bordes antes de guardar.
+- Sin foto, la imagen usa la cara del mercado en el aro de la liga.
+- La función `league-media` tiene que estar publicada con este cambio (sección 7) antes de subir la primera foto.
 
 ## Para las sesiones de código
 

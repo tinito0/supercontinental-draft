@@ -18,7 +18,21 @@ describe('parseMediaRequest', () => {
     expect(media.path).toBe(`crests/u1-${NOW.toString(36)}.webp`);
   });
 
+  it('keeps the HD crest apart from the site one', () => {
+    const media = parseMediaRequest(params('kind=crest&team=u1&variant=hd'), { contentType: 'image/png', size: 10, now: NOW });
+    expect(media.path).toBe(`crests/u1-hd-${NOW.toString(36)}.png`);
+  });
+
+  it('builds a player photo path from the game id', () => {
+    const media = parseMediaRequest(params('kind=player&player=159262'), { contentType: 'image/png', size: 10, now: NOW });
+    expect(media).toMatchObject({ kind: 'player', playerId: '159262', teamId: null });
+    expect(media.path).toBe(`players/159262-${NOW.toString(36)}.png`);
+  });
+
   it.each([
+    ['kind=player&player=../x', 'image/png', 10, 400],
+    ['kind=player&player=12a', 'image/png', 10, 400],
+    ['kind=player&player=1', 'image/png', MEDIA_LIMITS.player + 1, 413],
     ['kind=logo&team=u1', 'image/png', 10, 400],
     ['kind=kit&team=../x&slot=home', 'image/png', 10, 400],
     ['kind=kit&team=u1&slot=fourth', 'image/png', 10, 400],
@@ -38,6 +52,8 @@ describe('canUploadMedia', () => {
   it('lets editors upload kits but not crests', () => {
     expect(canUploadMedia('kit', { isAdmin: false, isEditor: true })).toBe(true);
     expect(canUploadMedia('crest', { isAdmin: false, isEditor: true })).toBe(false);
+    expect(canUploadMedia('player', { isAdmin: false, isEditor: true })).toBe(false);
+    expect(canUploadMedia('player', { isAdmin: true, isEditor: false })).toBe(true);
     expect(canUploadMedia('crest', { isAdmin: true, isEditor: false })).toBe(true);
     expect(canUploadMedia('kit', { isAdmin: false, isEditor: false })).toBe(false);
   });

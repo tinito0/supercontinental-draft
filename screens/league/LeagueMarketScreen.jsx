@@ -15,7 +15,8 @@ import { STAR_SIGNING_MIN_PRICE, isNewSigning, recordSigning } from '../../utils
 import { SIGNING_IMAGE_SIZES, renderSigningImage, signingImageName } from '../../utils/signingImage.js';
 import { formatPriceShort, getPosColorClass, getStatAndOvrColorClass } from '../../utils/helpers.js';
 import { playerPlaceholder } from '../../utils/playerPlaceholder.js';
-import { teamCrestUrl } from '../../utils/teamCrest.js';
+import { teamCrestHdUrl, teamCrestUrl } from '../../utils/teamCrest.js';
+import { getPlayerCutoutUrl } from '../../services/playerCutoutsService.js';
 
 /* /mercado: los fichajes estrella del mercado de pases (utils/starSignings.js), del más nuevo al más viejo, con el
    récord arriba. Cada uno arma su imagen para redes en el momento (utils/signingImage.js). */
@@ -103,17 +104,28 @@ export function SigningCard({ signing, teamsById, onImage, featured = false, now
 export function SigningImageDialog({ signing, teamsById, onClose }) {
   const [size, setSize] = useState('post');
   const [image, setImage] = useState({ size: null, blob: null, url: null, error: null });
+  // The player's cut-out photo (Administración → Web pública → Fotos de fichajes); undefined while it is looked up.
+  const [cutout, setCutout] = useState(undefined);
 
   useEffect(() => {
     let alive = true;
+    setCutout(undefined);
+    getPlayerCutoutUrl(signing.playerId).then(url => { if (alive) setCutout(url); }).catch(() => { if (alive) setCutout(null); });
+    return () => { alive = false; };
+  }, [signing.playerId]);
+
+  useEffect(() => {
+    if (cutout === undefined) return undefined;
+    let alive = true;
     let url = null;
     setImage({ size, blob: null, url: null, error: null });
-    const from = signing.fromTeamId ? teamCrestUrl(teamsById[signing.fromTeamId]) : null;
-    renderSigningImage(signing, { size, toCrest: teamCrestUrl(teamsById[signing.teamId]), fromCrest: from, leagueName: LEAGUE_NAME })
+    // The HD crests are only for this image; the page keeps the small ones.
+    const from = signing.fromTeamId ? teamCrestHdUrl(teamsById[signing.fromTeamId]) : null;
+    renderSigningImage(signing, { size, toCrest: teamCrestHdUrl(teamsById[signing.teamId]), fromCrest: from, cutout, leagueName: LEAGUE_NAME })
       .then((blob) => { url = URL.createObjectURL(blob); if (alive) setImage({ size, blob, url, error: null }); })
       .catch((error) => { if (alive) setImage({ size, blob: null, url: null, error }); });
     return () => { alive = false; if (url) URL.revokeObjectURL(url); };
-  }, [signing, size, teamsById]);
+  }, [signing, size, teamsById, cutout]);
 
   const fileName = signingImageName(signing, size);
   const file = image.blob ? new File([image.blob], fileName, { type: 'image/png' }) : null;
