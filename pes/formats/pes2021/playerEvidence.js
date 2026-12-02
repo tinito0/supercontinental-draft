@@ -14,8 +14,12 @@ const GOALKEEPER = /^gk(Awareness|Catching|Clearing|Reflexes|Reach)$/;
 const GOALKEEPER_EVIDENCE = 'EJOGC names kept (owner, 2026-11-27); gkReach alone correlates with height over 3 051 goalkeepers';
 const SECOND_SOURCE = { form: 'form', injuryResistance: 'injury', reputation: 'star' };
 
+// Values the game data uses, narrower than the field's bits: injury resistance is 1, 2 or 3 on all 27 437 players
+// of the owner's export (2 bits would allow 4).
+const OBSERVED_MAX = { injuryResistance: 3 };
+
 export function withSameSeasonEvidence(fields, checks = PLAYER_FIELD_CHECKS) {
-  return fields.map(f => {
+  return fields.map(f => (OBSERVED_MAX[f.name] ? { ...f, max: OBSERVED_MAX[f.name] } : f)).map(f => {
     const check = checks[f.name];
     if (!check || f.confidence === 'verified') return f;
     if (check.equal / check.total < 0.9999) return f;

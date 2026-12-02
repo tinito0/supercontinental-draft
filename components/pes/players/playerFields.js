@@ -15,7 +15,7 @@ export function binName(csv) {
   return csv[0].toLowerCase() + csv.slice(1);
 }
 
-export const statLabel = field => STAT_NAMES_MAP[csvName(field)] || field;
+export const statLabel = field => STAT_NAMES_MAP[csvName(field)] || FIELD_LABELS[field] || field;
 
 /** Player.bin position aptitude fields, with the app's Spanish position and its place on the pitch grid. */
 export const POSITION_FIELDS = [
@@ -60,11 +60,14 @@ export const MOTION_LABELS = {
  * @param {object[]} fields table.fields
  * @param {boolean} goalkeeper registered position is GK
  */
+// Editor-only additions to the market's stat groups (the market sheet has no injury resistance column).
+const EDITOR_EXTRA_STATS = { Otros: ['InjuryResistance'] };
+
 export function statGroups(fields, goalkeeper) {
   const byName = new Map(fields.map(f => [f.name, f]));
   const source = goalkeeper ? STATS_PORTERO : STATS_JUGADOR_CAMPO;
   return Object.entries(source)
-    .map(([title, keys]) => [title, keys.map(k => byName.get(binName(k))).filter(Boolean)])
+    .map(([title, keys]) => [title, [...keys, ...(EDITOR_EXTRA_STATS[title] || [])].map(k => byName.get(binName(k))).filter(Boolean)])
     .filter(([, list]) => list.length);
 }
 
@@ -82,6 +85,10 @@ export const FIELD_LABELS = {
 
 /** Colour class of a stat (same scale as PlayerModal; weak-foot values use their 1–4 scale). */
 export function statTone(field, value, statColor) {
+  if (field === 'injuryResistance') {
+    const v = Number(value);
+    return v >= 3 ? 'stat-c-90' : v === 2 ? 'stat-c-80' : 'stat-c-60';
+  }
   if (field === 'weakFootAcc' || field === 'weakFootUsage') {
     const v = Number(value);
     return v >= 4 ? 'stat-c-90' : v === 3 ? 'stat-c-80' : v === 2 ? 'stat-c-60' : 'stat-c-50';

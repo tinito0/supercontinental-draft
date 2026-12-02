@@ -44,6 +44,12 @@ describe('editedRating and poolEntryFromSheet', () => {
     expect(entry.stats).not.toHaveProperty('RegisteredPosition');
   });
 
+  it('publishes the skills, COM styles and playing style of the sheet', () => {
+    const get = getter(sheet({ skillRabona: true, skillScissorsFeint: false, comTrickster: true, playingStyle: 1 }));
+    const { traits } = poolEntryFromSheet({ id: '7000', get, appPlayer: { OVR_CALCULADO: 56 }, position: 'DC' });
+    expect(traits).toMatchObject({ Rabona: true, ScissorsFeint: false, Trickster: true, PlayingStyle: 'Cazagoles' });
+  });
+
   it('marks 83 to 99 as in range', () => {
     expect([82, 83, 84, 86, 87, 99].map(isEditedOvrInRange)).toEqual([false, true, true, true, true, true]);
   });
@@ -62,6 +68,12 @@ describe('applyYouthDraft', () => {
     expect(other).toBe(players[1]);
     expect(players[0].OVR_CALCULADO).toBe(56);
     expect(originalOvrOf(prospect)).toBe(56);
+  });
+
+  it('shows the published skills instead of the catalog ones', () => {
+    const withTraits = { pool: [{ id: 7000, ovr: 85, stats: {}, traits: { Rabona: true, ScissorsFeint: false, PlayingStyle: 'Cazagoles' } }] };
+    const [prospect] = applyYouthDraft([{ ...players[0], ScissorsFeint: true, PlayingStyle: 'Señuelo' }], withTraits);
+    expect(prospect).toMatchObject({ Rabona: true, ScissorsFeint: false, PlayingStyle: 'Cazagoles' });
   });
 
   it('returns the same list without a pool', () => {

@@ -3,11 +3,13 @@
 //
 // Document artifacts/{APP_ID}/public/data/config/youthDraft (written by the admin, read by everyone):
 //   candidates  ids marked in the PES editor, not yet published
-//   pool        [{ id, name, age, position, ovr, originalOvr, stats }] published from the PES working copy
+//   pool        [{ id, name, age, position, ovr, originalOvr, stats, traits }] published from the PES working copy
 //   order       team ids in pick order, loaded by hand in Administración
 //   turnTeamId  the team allowed to pick now (null between turns)
 //   picks       { teamId: playerId }, written only by the market function
 import { playerRating, RATING_FIELDS } from '../pes/rating.js';
+import { PLAYER_EXTRA_FIELDS } from '../pes/formats/pes2021/playerExtraLayout.js';
+import { PLAYING_STYLE_BY_ID } from './constants.js';
 import {
   isYouthDraftEligible, youthDraftPoolIds,
   YOUTH_DRAFT_EDITED_MIN_OVR, YOUTH_DRAFT_EDITED_MAX_OVR, YOUTH_DRAFT_MAX_POOL,
@@ -71,6 +73,24 @@ export function editedRating(get) {
  * Pool entry published from the PES working copy: the edited sheet, plus the original OVR for reference.
  * @param {{ id: number, get: (field: string) => any, appPlayer?: object, position: string }} input
  */
+// Skills and COM styles of the sheet, under the catalog's keys (the CSV columns: ScissorsFeint, Trickster, …).
+const TRAIT_FIELDS = PLAYER_EXTRA_FIELDS.filter(f => f.group === 'skill' || f.group === 'comStyle');
+
+/**
+ * What the market shows besides the attributes, read from the edited sheet so skills added in the PES editor are
+ * published too: skills, COM styles and playing style (by name, as jugadores.json has it). Weak foot goes in stats.
+ */
+function traitsFromSheet(get) {
+  const traits = {};
+  for (const f of TRAIT_FIELDS) {
+    const value = get(f.name);
+    if (value !== undefined) traits[f.csv] = Boolean(value);
+  }
+  const style = PLAYING_STYLE_BY_ID[get('playingStyle')];
+  if (style) traits.PlayingStyle = style;
+  return traits;
+}
+
 export function poolEntryFromSheet({ id, get, appPlayer, position }) {
   const stats = Object.fromEntries(STAT_FIELDS.map(field => [catalogKey(field), Number(get(field))]));
   return {
@@ -81,6 +101,7 @@ export function poolEntryFromSheet({ id, get, appPlayer, position }) {
     ovr: editedRating(get) ?? originalOvrOf(appPlayer),
     originalOvr: originalOvrOf(appPlayer),
     stats,
+    traits: traitsFromSheet(get),
   };
 }
 
@@ -97,7 +118,8 @@ export function applyYouthDraft(players, draft) {
   return players.map(player => {
     const entry = byId.get(String(player.Id));
     if (!entry) return player;
-    const merged = { ...player, ...(entry.stats || {}) };
+    // A pool published before traits existed has none: the catalog's skills stay until it is published again.
+    const merged = { ...player, ...(entry.stats || {}), ...(entry.traits || {}) };
     const radar = Object.fromEntries(Object.entries(RADAR_STATS).map(([key, fields]) => [
       key, average(fields.map(field => Number(merged[field]) || 40)),
     ]));
