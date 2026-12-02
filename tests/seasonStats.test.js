@@ -292,3 +292,25 @@ describe('clubTeamStats', () => {
     expect(clubTeamStats(docs, 'A').rows.find(r => r.key === 'possession')).toMatchObject({ value: null, rank: null });
   });
 });
+
+describe('MVP and cards', () => {
+  it('counts the best-rated player of each official match as its MVP', () => {
+    expect(byId(9).mvps).toBe(2);
+    expect(byId(10).mvps).toBe(0);
+    expect(seasonLeaders(stats.players, 'mvps').map(p => p.id)).toEqual([9]);
+  });
+
+  it('breaks a rating tie with goals, then assists', async () => {
+    const { matchMvp } = await import('../utils/seasonStats.js');
+    const tie = lines('20261203T200000Z_1-2', team('A', 'Los Pibes', 1), team('B', 'La Banda', 0), [
+      player(1, 'home', { rating: 8, assists: 2 }), player(2, 'home', { rating: 8, goals: 1 }), player(3, 'away', { rating: null }),
+    ]);
+    expect(matchMvp(tie)).toBe(2);
+    expect(matchMvp(lines('x', team('A', 'A', 0), team('B', 'B', 0), [player(1, 'home', { rating: null })]))).toBeNull();
+  });
+
+  it('adds yellows and reds into cards', () => {
+    expect(byId(201).cards).toBe(1);
+    expect(seasonLeaders(stats.players, 'cards').map(p => p.id)).toEqual([201]);
+  });
+});
