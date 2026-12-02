@@ -4,6 +4,9 @@ const CACHE_NAME = 'players-db-v2';
 // la v1 lo guardaba como si fuera la foto. Al activar se borran las cachés anteriores.
 const STATIC_CACHE = 'scl-static-v2';
 const PHOTO_CACHE = 'scl-photos-v1';
+// Photos replaced under the same file name. The photo cache is cache-first and never expires an entry, so on
+// activation these are fetched again past the HTTP cache. Add the id when replacing a photo in public/fotos_jugadores.
+const REPLACED_PHOTOS = ['159262', '73800'];
 // Topes: cada deploy agrega JS/CSS con hash nuevo y cada jugador visto una foto; sin tope crecían para siempre.
 const MAX_STATIC_ENTRIES = 300;
 const MAX_PHOTO_ENTRIES = 2500;
@@ -43,9 +46,19 @@ self.addEventListener('activate', (event) => {
         keys.filter(key => key !== CACHE_NAME && key !== STATIC_CACHE && key !== PHOTO_CACHE)
           .map(key => caches.delete(key))
       );
-    }).then(() => self.clients.claim())
+    }).then(refreshReplacedPhotos).then(() => self.clients.claim())
   );
 });
+
+async function refreshReplacedPhotos() {
+  const cache = await caches.open(PHOTO_CACHE);
+  await Promise.all(REPLACED_PHOTOS.map(async id => {
+    const url = new URL(`/fotos_jugadores/${id}.webp`, self.location.origin).href;
+    await cache.delete(url);
+    // reload: skips the browser's HTTP cache (max-age one day), which may still hold the old photo.
+    try { await cache.add(new Request(url, { cache: 'reload' })); } catch { /* offline: fetched on first view */ }
+  }));
+}
 
 // Fetch: CacheFirst for jugadores.json, NetworkFirst for HTML, Cache for static
 self.addEventListener('fetch', (event) => {
