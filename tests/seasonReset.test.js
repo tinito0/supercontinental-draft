@@ -26,3 +26,17 @@ describe('season reset', () => {
     expect(canResetSeason(null)).toBe(false);
   });
 });
+
+describe('youthDraftResetData', () => {
+  it('keeps only the marked prospects', async () => {
+    const { youthDraftResetData } = await import('../utils/seasonReset.js');
+    const current = { candidates: [5, '7', 5], pool: [{ id: 5 }], order: ['a'], picks: { a: 5 }, turnTeamId: 'a', publishedAt: 'x' };
+    expect(youthDraftResetData(current)).toEqual({ candidates: [5, 7] });
+  });
+
+  it('deletes the document when nothing was marked', async () => {
+    const { youthDraftResetData } = await import('../utils/seasonReset.js');
+    expect(youthDraftResetData(undefined)).toBeNull();
+    expect(youthDraftResetData({ candidates: [], pool: [{ id: 1 }] })).toBeNull();
+  });
+});
