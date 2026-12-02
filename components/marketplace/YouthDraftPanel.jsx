@@ -36,12 +36,13 @@ function turnLine({ draft, userId, myPick, teamName, test }) {
 
 /**
  * Draft de promesas in the marketplace: the published pool with the sheets the admin edited, who picked whom, and
- * «Elegir» only for the club whose turn is open. The pick runs on the server (market.js pickYouthDraft). Hidden when
+ * «Elegir» only for the club whose turn is open. The prospects still available are listed only for that club and the
+ * admins; everyone else sees the turn and the picks made. The pick runs on the server (market.js pickYouthDraft). Hidden when
  * there is no pool or every club of the order already picked.
  * With `test` it is the admins' rehearsal (config/youthDraftTest): the admin picks for the club whose turn is open,
  * the pick stays in that document, and the sheets shown are the rehearsal's.
  */
-export function YouthDraftPanel({ draft, playerById, userId, allTeams, onSelectPlayer, showStatusMessage, test = false }) {
+export function YouthDraftPanel({ draft, playerById, userId, allTeams, onSelectPlayer, showStatusMessage, test = false, isAdmin = false }) {
   const [pendingId, setPendingId] = useState(null);
   const pool = Array.isArray(draft?.pool) ? draft.pool : [];
   const picks = draft?.picks && typeof draft.picks === 'object' ? draft.picks : {};
@@ -58,6 +59,10 @@ export function YouthDraftPanel({ draft, playerById, userId, allTeams, onSelectP
   const canPick = test
     ? Boolean(draft.turnTeamId) && picks[draft.turnTeamId] === undefined
     : Boolean(userId) && draft.turnTeamId === userId && myPickId === undefined;
+  // The prospects still available are shown only to the club choosing now (and the admins); the rest see who is
+  // choosing and what was already chosen.
+  const seesPool = test || isAdmin || canPick;
+  const shownRows = seesPool ? rows : rows.filter(entry => pickedBy.has(String(entry.id)));
   const openSheet = (entry) => {
     const player = playerById?.get(String(entry.id));
     // The rehearsal's sheet, not the published one: the rehearsal may carry other edits.
@@ -101,8 +106,12 @@ export function YouthDraftPanel({ draft, playerById, userId, allTeams, onSelectP
       </div>
       <p className="mt-1 text-sm text-ink-2" role="status">{turnLine({ draft, userId, myPick, teamName, test })}</p>
 
+      {!seesPool && (
+        <p className="mt-1 text-xs text-ink-3">Las promesas disponibles las ve solo el club que está eligiendo.</p>
+      )}
+      {shownRows.length > 0 && (
       <ul className="mt-3 grid gap-x-6 sm:grid-cols-2 xl:grid-cols-3 border-t border-line/[0.08]">
-        {rows.map(entry => {
+        {shownRows.map(entry => {
           const owner = pickedBy.get(String(entry.id));
           return (
             <li key={entry.id} className="flex items-center gap-3 py-2.5 border-b border-line/[0.08] min-w-0">
@@ -130,6 +139,7 @@ export function YouthDraftPanel({ draft, playerById, userId, allTeams, onSelectP
           );
         })}
       </ul>
+      )}
     </section>
   );
 }
