@@ -23,10 +23,14 @@ export async function resizeImageFile(file, { max = MAX_LOGO_SIZE, quality = 0.9
     canvas.height = height;
     canvas.getContext('2d').drawImage(bitmap, 0, 0);
     bitmap.close?.();
-    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/webp', quality));
-    if (!blob || blob.type !== 'image/webp' || blob.size >= file.size) return file;
-    const name = file.name.replace(/\.[^.]+$/, '') + '.webp';
-    return new File([blob], name, { type: 'image/webp' });
+    // Safari (iPhone) no sabe codificar WEBP y devuelve PNG: antes eso dejaba el original entero (un escudo HD de
+    // 4096 px y más de 2 MB se rechazaba). Ahora se sube el PNG achicado, que conserva la transparencia.
+    let blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/webp', quality));
+    if (blob?.type !== 'image/webp') blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+    if (!blob || blob.size >= file.size) return file;
+    const ext = blob.type === 'image/webp' ? 'webp' : 'png';
+    const name = `${file.name.replace(/\.[^.]+$/, '')}.${ext}`;
+    return new File([blob], name, { type: blob.type });
   } catch {
     return file;
   }
