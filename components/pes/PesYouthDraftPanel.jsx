@@ -13,7 +13,7 @@ import {
   candidateCheck, editedRating, isEditedOvrInRange, isPoolLocked, originalOvrOf, poolEntryFromSheet, publishCheck,
   YOUTH_DRAFT_EDITED_MIN_OVR, YOUTH_DRAFT_EDITED_MAX_OVR,
 } from '../../utils/youthDraft.js';
-import { publishPool, saveCandidates } from '../../services/youthDraftService.js';
+import { publishPool, saveCandidates, startRehearsal, unpublishPool } from '../../services/youthDraftService.js';
 import { positionName } from './players/playerFields.js';
 
 /** One candidate as this working copy sees it: the sheet, its rating and whether it can be published. */
@@ -43,7 +43,8 @@ function readCandidate(id, table, appById) {
  */
 export function PesYouthDraftPanel({ pes, appPlayers = [], allTeams }) {
   const { draft } = useYouthDraft();
-  const [publishing, setPublishing] = useState(false);
+  const { draft: rehearsal } = useYouthDraft(true, { test: true });
+  const [publishing, setPublishing] = useState(null);
   const [error, setError] = useState(null);
   const table = pes.ws?.bin?.tables.player;
   const appById = useMemo(() => new Map(appPlayers.map(p => [Number(p.Id), p])), [appPlayers]);
@@ -64,27 +65,48 @@ export function PesYouthDraftPanel({ pes, appPlayers = [], allTeams }) {
     try { await saveCandidates(candidateIds.filter(candidate => candidate !== id)); } catch (e) { setError(e); }
   };
 
+  const outOfRange = valid.filter(row => !isEditedOvrInRange(row.rating));
+  const lowDetails = outOfRange.map(row => `${row.name}: media ${row.rating}, por debajo de ${YOUTH_DRAFT_EDITED_MIN_OVR}`);
+
+  const runAction = async (key, action) => {
+    setPublishing(key);
+    setError(null);
+    try { await action(); } catch (e) { setError(e); } finally { setPublishing(null); }
+  };
+
   const publish = async () => {
-    const outOfRange = valid.filter(row => !isEditedOvrInRange(row.rating));
     const isConfirmed = await confirmAction({
-      title: `¿Publicar ${valid.length} promesas al draft?`,
+      title: publishedCount ? `¿Actualizar las promesas publicadas (${valid.length})?` : `¿Publicar ${valid.length} promesas al draft?`,
       message: publishedCount
-        ? 'Reemplaza el grupo publicado. Las promesas que saques vuelven al mercado común.'
+        ? 'Reemplaza el grupo publicado con las fichas como están ahora. Las promesas que saques vuelven al mercado común.'
         : 'Desde ahora el mercado las muestra con estas fichas y no se pueden fichar fuera del draft.',
-      details: outOfRange.map(row => `${row.name}: media ${row.rating}, por debajo de ${YOUTH_DRAFT_EDITED_MIN_OVR}`),
-      confirmLabel: 'Publicar al draft',
+      details: lowDetails,
+      confirmLabel: publishedCount ? 'Actualizar' : 'Publicar al draft',
       tone: 'primary',
     });
-    if (!isConfirmed) return;
-    setPublishing(true);
-    setError(null);
-    try {
-      await publishPool({ pool: valid.map(row => row.entry), workspaceId: pes.wsDoc?.id });
-    } catch (e) {
-      setError(e);
-    } finally {
-      setPublishing(false);
-    }
+    if (isConfirmed) runAction('publish', () => publishPool({ pool: valid.map(row => row.entry), workspaceId: pes.wsDoc?.id }));
+  };
+
+  const unpublish = async () => {
+    const isConfirmed = await confirmAction({
+      title: '¿Despublicar las promesas?',
+      message: 'Salen del draft y vuelven al mercado común con su ficha original. Las marcadas y el orden quedan, para volver a publicar.',
+      confirmLabel: 'Despublicar',
+      tone: 'danger',
+    });
+    if (isConfirmed) runAction('unpublish', unpublishPool);
+  };
+
+  // Ensayo: the same pool and the real order in config/youthDraftTest, for the admins to try the whole draft.
+  const rehearse = async () => {
+    const isConfirmed = await confirmAction({
+      title: `¿Ensayar el draft con ${valid.length} promesas?`,
+      message: `${rehearsal ? 'Reemplaza el ensayo actual. ' : ''}Solo lo ven los admins: dan turnos en Administración → Draft de promesas → Ensayo y eligen por cada club en el mercado. No ficha a nadie.`,
+      details: lowDetails,
+      confirmLabel: 'Empezar ensayo',
+      tone: 'primary',
+    });
+    if (isConfirmed) runAction('rehearse', () => startRehearsal({ pool: valid.map(row => row.entry), order: draft?.order }));
   };
 
   if (!rows.length && !publishedCount) {
@@ -107,13 +129,30 @@ export function PesYouthDraftPanel({ pes, appPlayers = [], allTeams }) {
         </Alert>
       )}
 
+      {rehearsal && (
+        <Alert tone="info" title="Hay un ensayo en curso">
+          {Object.keys(rehearsal.picks || {}).length} de {(rehearsal.order || []).length} clubes eligieron. Se maneja en Administración → Draft de promesas → Ensayo, y se termina desde ahí.
+        </Alert>
+      )}
+
       <Card title="Promesas marcadas"
         description={`${valid.length} válidas de ${rows.length} marcadas · ${publishedCount} publicadas · hace falta al menos una por club (${teamCount}).`}
         actions={(
-          <Button variant="primary" className="min-h-11" loading={publishing} disabled={!gate.ok || locked}
-            title={locked ? 'El draft ya empezó' : gate.reason || undefined} onClick={publish}>
-            Publicar al draft
-          </Button>
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button className="min-h-11" loading={publishing === 'rehearse'} disabled={!valid.length || Boolean(publishing)}
+              title={valid.length ? 'Solo para los admins: no ficha a nadie' : 'No hay promesas válidas'} onClick={rehearse}>
+              {rehearsal ? 'Rehacer ensayo' : 'Ensayar'}
+            </Button>
+            {publishedCount > 0 && !locked && (
+              <Button variant="danger" className="min-h-11" loading={publishing === 'unpublish'} disabled={Boolean(publishing)} onClick={unpublish}>
+                Despublicar
+              </Button>
+            )}
+            <Button variant="primary" className="min-h-11" loading={publishing === 'publish'} disabled={!gate.ok || locked || Boolean(publishing)}
+              title={locked ? 'El draft ya empezó' : gate.reason || undefined} onClick={publish}>
+              {publishedCount ? 'Actualizar publicadas' : 'Publicar al draft'}
+            </Button>
+          </div>
         )}>
         {!gate.ok && !locked && <p className="mb-3 text-sm text-warning-soft">{gate.reason}</p>}
         <ul className="divide-y divide-line/[0.08] border-t border-line/[0.08]">

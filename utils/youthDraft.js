@@ -160,3 +160,32 @@ export function publishCheck({ validCount, teamCount }) {
   if (validCount > YOUTH_DRAFT_MAX_POOL) return { ok: false, reason: `Hay ${validCount} promesas: el máximo es ${YOUTH_DRAFT_MAX_POOL}.` };
   return { ok: true, reason: '' };
 }
+
+// ── Ensayo ──────────────────────────────────────────────────────────────────────────────────────────────────────
+// A rehearsal of the draft for the admins: config/youthDraftTest, same shape as config/youthDraft. Its picks only
+// land in that document (no lock, no transfer, no budget), so admins play every club. Nobody else is shown it.
+
+export const youthDraftTestPath = appId => `artifacts/${appId}/public/data/config/youthDraftTest`;
+
+/**
+ * The picks after `teamId` takes `playerId` in the rehearsal, with the market function's checks (turn, one pick per
+ * club, in the pool, not taken). Throws an Error with the message to show.
+ */
+export function rehearsalPick(draft, teamId, playerId) {
+  const picks = draft?.picks && typeof draft.picks === 'object' ? draft.picks : {};
+  const id = String(playerId);
+  if (!draft) throw new Error('No hay ensayo publicado.');
+  if (draft.turnTeamId !== teamId) throw new Error('Ese club no tiene el turno.');
+  if (picks[teamId] !== undefined) throw new Error('Ese club ya eligió en el ensayo.');
+  if (!youthDraftPoolIds(draft).has(id)) throw new Error('Ese jugador no está en el ensayo.');
+  if (Object.values(picks).some(pick => String(pick) === id)) throw new Error('Esa promesa ya la eligió otro club.');
+  return { ...picks, [teamId]: Number(playerId) };
+}
+
+/** The picks after undoing `teamId`'s rehearsal pick. */
+export function rehearsalUndo(draft, teamId) {
+  const picks = draft?.picks && typeof draft.picks === 'object' ? { ...draft.picks } : {};
+  if (picks[teamId] === undefined) throw new Error('Ese club no eligió en el ensayo.');
+  delete picks[teamId];
+  return picks;
+}
