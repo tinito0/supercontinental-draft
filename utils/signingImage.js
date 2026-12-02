@@ -247,7 +247,7 @@ function drawCutoutLayout(ctx, { width, height, story, band, signing, cutout, fr
   const scale = Math.min(1, (width * 0.92) / photoW);
   const w = photoW * scale;
   const h = photoH * scale;
-  ctx.drawImage(cutout, cx - w / 2 + (story ? 0 : 60) * scale, photoTop + photoH - h, w, h);
+  ctx.drawImage(cutout, cx - w / 2, photoTop + photoH - h, w, h);
   const fadeTop = photoTop + photoH * 0.5;
   const fade = ctx.createLinearGradient(0, fadeTop, 0, photoTop + photoH);
   fade.addColorStop(0, 'rgba(8,11,20,0)');
