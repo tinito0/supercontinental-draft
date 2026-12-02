@@ -10,11 +10,12 @@ import { RoundXi, SeasonRecords } from './RoundAndRecords.jsx';
 import { MIN_PASSES_FOR_ACCURACY, MIN_RATED_MATCHES, MIN_SHOTS_FOR_CONVERSION, seasonLeaders } from '../../../utils/seasonStats.js';
 
 /* /estadisticas: los mejores de la temporada en cada aspecto, con los datos del juego (match_lines de los partidos
-   oficiales). Dos bloques grandes (goleador y mejor valoración), después los cinco mejores de cada estadística,
-   agrupados por ataque, pases, defensa y arco. Sin partidos, nada inventado. */
+   oficiales). Tres bloques grandes (goleador, MVP y mejor valoración), después los cinco mejores de cada estadística,
+   agrupados por ataque, pases, defensa, arco y disciplina. Sin partidos, nada inventado. */
 
 const SPOTLIGHTS = [
   { field: 'goals', title: 'Goleadores', unit: 'goles' },
+  { field: 'mvps', title: 'MVP', unit: 'veces el mejor del partido' },
   { field: 'rating', title: 'Mejor valoración', unit: `promedio, desde ${MIN_RATED_MATCHES} partidos` },
 ];
 export const GROUPS = [
@@ -53,6 +54,14 @@ export const GROUPS = [
     tables: [
       { field: 'saves', title: 'Atajadas' },
       { field: 'cleanSheets', title: 'Vallas invictas' },
+    ],
+  },
+  {
+    id: 'disciplina',
+    title: 'Disciplina',
+    tables: [
+      { field: 'cards', title: 'Tarjetas', note: 'Amarillas y rojas' },
+      { field: 'red', title: 'Rojas' },
     ],
   },
 ];
@@ -110,7 +119,7 @@ export function LeaderTable({ players, field, title, note, catalog, limit = TABL
 function StatsSkeleton() {
   return (
     <div className="space-y-4" aria-busy="true">
-      <div className="grid gap-4 lg:grid-cols-2">{[0, 1].map(i => <div key={i} className="skeleton h-64 rounded-2xl" />)}</div>
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{[0, 1, 2].map(i => <div key={i} className="skeleton h-64 rounded-2xl" />)}</div>
       <div className="skeleton h-72 rounded-2xl" />
     </div>
   );
@@ -150,7 +159,7 @@ export function SeasonStatsView({ stats, catalog, docs = [], rounds = [] }) {
           </a>
         ))}
       </nav>
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {SPOTLIGHTS.map(spot => <Spotlight key={spot.field} players={stats.players} catalog={catalog} {...spot} />)}
       </div>
       <RoundXi docs={docs} rounds={rounds} catalog={catalog} />

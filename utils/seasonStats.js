@@ -51,12 +51,21 @@ function countedMatches(docs, officialKeys) {
 function emptyPlayer(line) {
   return {
     id: line.id, name: null, position: null, clubKey: null, clubName: null,
-    apps: 0, starts: 0, minutes: 0, cleanSheets: 0, rated: 0, ratingSum: 0, xg: 0, xgKnown: true,
+    apps: 0, starts: 0, minutes: 0, cleanSheets: 0, mvps: 0, rated: 0, ratingSum: 0, xg: 0, xgKnown: true,
     ...Object.fromEntries(SUMMED.map(field => [field, 0])),
   };
 }
 
-function addLine(total, line, doc) {
+// El mejor del partido: la valoración más alta del juego; a igual valoración, más goles y después más asistencias.
+const byPerformance = (a, b) => b.rating - a.rating || (b.goals || 0) - (a.goals || 0) || (b.assists || 0) - (a.assists || 0);
+
+/** Id del jugador del partido (MVP), o null si el juego no valoró a nadie. */
+export function matchMvp(doc) {
+  const rated = (doc?.players || []).filter(line => typeof line.rating === 'number');
+  return rated.length ? [...rated].sort(byPerformance)[0].id : null;
+}
+
+function addLine(total, line, doc, mvpId = null) {
   const own = doc[line.side];
   const conceded = doc[line.side === 'home' ? 'away' : 'home'].score;
   const keepsCleanSheet = line.position === 0 && conceded === 0 && (line.minutes ?? 0) >= FULL_MATCH_MINUTES;
@@ -72,6 +81,7 @@ function addLine(total, line, doc) {
     starts: total.starts + (line.started ? 1 : 0),
     minutes: total.minutes + (line.minutes ?? 0),
     cleanSheets: total.cleanSheets + (keepsCleanSheet ? 1 : 0),
+    mvps: total.mvps + (line.id === mvpId ? 1 : 0),
     rated: total.rated + (hasRating ? 1 : 0),
     ratingSum: total.ratingSum + (hasRating ? line.rating : 0),
     xg: total.xg + (typeof line.xg === 'number' ? line.xg : 0),
@@ -88,14 +98,16 @@ function finishPlayer({ ratingSum, xgKnown, ...total }) {
     // Efectividad: % de tiros que fueron gol. Pases efectivos %: % de pases completados.
     shotConversion: percentage(total.goals, total.shots, MIN_SHOTS_FOR_CONVERSION),
     passAccuracy: percentage(total.passesCompleted, total.passes, MIN_PASSES_FOR_ACCURACY),
+    cards: total.yellow + total.red,
   };
 }
 
 function seasonPlayers(matches) {
   const totals = new Map();
   for (const doc of matches) {
+    const mvpId = matchMvp(doc);
     for (const line of doc.players) {
-      totals.set(line.id, addLine(totals.get(line.id) || emptyPlayer(line), line, doc));
+      totals.set(line.id, addLine(totals.get(line.id) || emptyPlayer(line), line, doc, mvpId));
     }
   }
   return [...totals.values()].map(finishPlayer);
@@ -198,7 +210,7 @@ export function teamOfTheRound(docs, matchKeys) {
   const candidates = matches.flatMap(doc => doc.players
     .filter(line => typeof line.rating === 'number' && line.position != null)
     .map(line => ({ ...line, clubName: doc[line.side].name, matchKey: doc.matchKey, line: getPosCategory(roleLabel(line.position)) })));
-  const best = (a, b) => b.rating - a.rating || b.goals - a.goals || b.assists - a.assists;
+  const best = byPerformance;
   return Object.fromEntries(Object.entries(ROUND_XI).map(([line, size]) => [
     line, candidates.filter(c => c.line === line).sort(best).slice(0, size),
   ]));
