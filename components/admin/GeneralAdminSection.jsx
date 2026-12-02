@@ -1,8 +1,8 @@
 import React, { useState, useEffect, memo } from 'react';
 import { Settings, Save, AlertTriangle, RefreshCw, Loader2 } from 'lucide-react';
-import { onSnapshot, setDoc, getDocs, query, collection, doc } from 'firebase/firestore';
+import { onSnapshot, setDoc, getDoc, getDocs, query, collection, doc } from 'firebase/firestore';
 import { APP_ID } from '../../utils/constants.js';
-import { profileResetData, teamResetData, canResetSeason } from '../../utils/seasonReset.js';
+import { profileResetData, teamResetData, canResetSeason, youthDraftResetData } from '../../utils/seasonReset.js';
 import { commitBatchOperations } from './commitBatchOperations.js';
 import { toLocalDateTimeInput } from '../../utils/helpers.js';
 import { parseOpenTime } from '../../supabase/functions/_shared/marketTime.js';
@@ -83,7 +83,8 @@ export const GeneralAdminSection = memo(function GeneralAdminSection({
     showStatusMessage('loading', 'Iniciando el reinicio de temporada...');
     setResetProgress({ active: true, current: 0, total: 100, stage: 'Consultando colecciones de clubes, ofertas y mercado...' });
     try {
-      const [locks, legacyLocks, teams, offers, transfers, sharedFormations, news] = await Promise.all([
+      const youthDraftRef = doc(db, youthDraftPath(APP_ID));
+      const [locks, legacyLocks, teams, offers, transfers, sharedFormations, news, youthDraft] = await Promise.all([
         getDocs(query(getPublicLocksCollectionRef())),
         getDocs(query(collection(db, `artifacts/${APP_ID}/public/data/locks`))),
         getDocs(query(getPublicTeamsCollectionRef())),
@@ -91,6 +92,7 @@ export const GeneralAdminSection = memo(function GeneralAdminSection({
         getDocs(query(collection(db, `artifacts/${APP_ID}/public/data/transfers`))),
         getDocs(query(collection(db, `artifacts/${APP_ID}/public/data/shared_formations`))),
         getDocs(query(collection(db, `artifacts/${APP_ID}/public/data/news`))),
+        getDoc(youthDraftRef),
       ]);
 
       const operations = [];
@@ -99,8 +101,12 @@ export const GeneralAdminSection = memo(function GeneralAdminSection({
       [locks, legacyLocks, offers, transfers, sharedFormations, news].forEach(snapshot => {
         snapshot.forEach(d => operations.push({ type: 'delete', ref: d.ref }));
       });
-      // El draft de promesas es de una temporada: grupo, orden y picks se van con los locks.
-      operations.push({ type: 'delete', ref: doc(db, youthDraftPath(APP_ID)) });
+      // Draft de promesas: grupo, orden, turnos y picks se van con los locks; las promesas marcadas quedan
+      // (el documento se reescribe entero solo con ellas, sin opciones de merge).
+      const youthDraftKept = youthDraftResetData(youthDraft.exists() ? youthDraft.data() : undefined);
+      operations.push(youthDraftKept
+        ? { type: 'set', ref: youthDraftRef, data: youthDraftKept }
+        : { type: 'delete', ref: youthDraftRef });
 
       // Borrar subcolecciones de mensajes de cada oferta
       const offerMessagesPromises = offers.docs.map(offerDoc =>
@@ -301,7 +307,7 @@ export const GeneralAdminSection = memo(function GeneralAdminSection({
               <li>Alineaciones, tácticas, dorsales y suplentes</li>
               <li>Historial y créditos mensuales de Scouting</li>
               <li>Bloqueos de mercado, ofertas (con su chat), noticias, formaciones compartidas y transferencias</li>
-              <li>Draft de promesas: grupo, orden y turnos</li>
+              <li>Draft de promesas: grupo publicado, orden, turnos y picks (las promesas marcadas quedan)</li>
             </ul>
             <p className="pt-1">Se conservan los presupuestos, el acceso anticipado, el torneo, el chat de mánagers y las sugerencias.</p>
             <p className="text-warning-soft font-semibold pt-1">Si necesitás los planteles de esta temporada en el PES (Draft → PES o CSV), exportalos antes: después del reinicio ya no existen.</p>

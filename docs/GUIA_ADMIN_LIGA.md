@@ -200,8 +200,9 @@ aprobación.
 ## 6. Nueva temporada
 
 Administración → General → reinicio de temporada (`utils/seasonReset.js`): vacía planteles, ofertas, traspasos,
-noticias, formaciones compartidas, carritos, scouting y el draft de promesas, y devuelve el cupo de jugador franquicia. Mantiene
-presupuesto base, nombre, escudo y permisos. Es el mejor momento para actualizar el mercado (sección 1).
+noticias, formaciones compartidas, carritos, scouting y el draft de promesas (grupo publicado, orden, turnos y picks),
+y devuelve el cupo de jugador franquicia. Mantiene presupuesto base, nombre, escudo, permisos y las promesas marcadas
+en Editor PES (no hay que marcarlas de nuevo; desmarcá las que ya no correspondan). Es el mejor momento para actualizar el mercado (sección 1).
 
 El reglamento de `/reglamento` se edita en Administración → Web pública → Reglamento. Para cargarlo entero desde un
 archivo (`content/reglamento-temporada-3.json`, capítulos con título y texto): GitHub → Actions →

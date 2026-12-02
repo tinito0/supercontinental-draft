@@ -45,3 +45,14 @@ export function teamResetData(now = new Date()) {
 export function canResetSeason(marketStatus) {
   return marketStatus?.status === 'closed';
 }
+
+/**
+ * What the reset leaves of the youth draft (config/youthDraft): the marked prospects stay, so they need not be marked
+ * again in the PES editor; the published pool, order, turns and picks go. Returns the document to write, or null to
+ * delete it when nothing was marked.
+ * @param {object|undefined} current the document before the reset
+ */
+export function youthDraftResetData(current) {
+  const candidates = [...new Set((current?.candidates || []).map(Number).filter(Number.isFinite))];
+  return candidates.length ? { candidates } : null;
+}
