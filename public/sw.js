@@ -4,9 +4,9 @@ const CACHE_NAME = 'players-db-v2';
 // la v1 lo guardaba como si fuera la foto. Al activar se borran las cachés anteriores.
 const STATIC_CACHE = 'scl-static-v2';
 const PHOTO_CACHE = 'scl-photos-v1';
-// Photos replaced under the same file name. The photo cache is cache-first and never expires an entry, so on
+// Photos replaced or added under a known file name. The photo cache is cache-first and keeps even a 404, so on
 // activation these are fetched again past the HTTP cache. Add the id when replacing a photo in public/fotos_jugadores.
-const REPLACED_PHOTOS = ['159262', '73800'];
+const REPLACED_PHOTOS = ['159262', '73800', '182062'];
 // Topes: cada deploy agrega JS/CSS con hash nuevo y cada jugador visto una foto; sin tope crecían para siempre.
 const MAX_STATIC_ENTRIES = 300;
 const MAX_PHOTO_ENTRIES = 2500;
