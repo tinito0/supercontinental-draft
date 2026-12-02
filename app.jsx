@@ -525,6 +525,8 @@ function App() {
 
   // Rol en el editor PES (null = sin acceso: el usuario solo usa el mercado y el resto de la app).
   const hasPesAccess = usePesAccess(userId, isAdmin);
+  // The admins' rehearsal of the youth draft: only admins read it, and it changes nothing in the market.
+  const { draft: youthDraftTest } = useYouthDraft(Boolean(isAdmin), { test: true });
   // Editor de la web pública: ve solo Administración → Web pública (firestore.rules le dejan escribir solo esos textos).
   const isLeagueEditor = useLeagueEditorAccess(userId, isAdmin);
 
@@ -1871,6 +1873,10 @@ function App() {
                 </div>
               )}
 
+              {activeTab === 'Marketplace' && isAdmin && youthDraftTest && (
+                <YouthDraftPanel test draft={youthDraftTest} playerById={playerById} userId={userId}
+                  allTeams={allTeams} onSelectPlayer={handleOpenPlayerModal} showStatusMessage={showStatusMessage} />
+              )}
               {activeTab === 'Marketplace' && (
                 <YouthDraftPanel draft={youthDraft} playerById={playerById} userId={userId}
                   allTeams={allTeams} onSelectPlayer={handleOpenPlayerModal} showStatusMessage={showStatusMessage} />

@@ -289,8 +289,13 @@ pueden ofertar. Las que nadie elige quedan fuera del mercado común toda la temp
    más en el juego original). El reglamento pide una media editada de 83 o más.
 2. **Marcar.** En la ficha de cada una, tocá **Marcar como promesa** (solo Super Admin).
 3. **Publicar.** En Editor PES → Promesas revisá la lista (12 a 40 jugadores, al menos uno por club) y tocá
-   **Publicar al draft**. Desde ese momento el mercado las muestra con la ficha editada y no se pueden fichar.
-   Si cambiás una ficha, volvé a publicar. Cuando un club ya eligió, el grupo queda fijo.
+   **Publicar al draft**. Desde ese momento el mercado las muestra con la ficha editada (atributos, habilidades,
+   estilos COM y estilo de juego) y no se pueden fichar. Si cambiás una ficha, tocá **Actualizar publicadas**;
+   **Despublicar** las devuelve al mercado común y deja las marcadas y el orden. Cuando un club ya eligió, el grupo
+   queda fijo.
+   **Ensayar** arma una prueba con las mismas promesas y el orden real, que solo ven los admins: en
+   Administración → Draft de promesas → **Ensayo** se dan los turnos y en el mercado el admin elige por cada club.
+   Los picks del ensayo no fichan a nadie. **Terminar ensayo** lo borra.
 4. **Orden.** En Administración → Draft de promesas cargá el orden (inverso a la tabla de la temporada pasada):
    **Agregar los N aprobados** y después subí o bajá cada club.
 5. **Turnos.** En la llamada, tocá **Dar turno** en el club que elige. Ese mánager ve **Elegir** en el mercado

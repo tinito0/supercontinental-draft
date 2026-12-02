@@ -1,14 +1,15 @@
-// Admin writes of the youth-draft document (utils/youthDraft.js describes it). firestore.rules let only the admin
-// (or the PES Super Admin) write config/*; picks go through the market function (services/marketService.js).
-import { deleteDoc, doc, serverTimestamp, setDoc } from 'firebase/firestore';
+// Admin writes of the youth-draft documents (utils/youthDraft.js describes them). firestore.rules let only the admin
+// (or the PES Super Admin) write config/*. Real picks go through the market function (services/marketService.js);
+// rehearsal picks (config/youthDraftTest) are written here, since they sign nobody.
+import { deleteDoc, doc, runTransaction, serverTimestamp, setDoc } from 'firebase/firestore';
 import { db } from '../config/firebase.js';
 import { APP_ID } from '../utils/constants.js';
-import { youthDraftPath } from '../utils/youthDraft.js';
+import { youthDraftPath, youthDraftTestPath, rehearsalPick, rehearsalUndo } from '../utils/youthDraft.js';
 
-const draftRef = () => doc(db, youthDraftPath(APP_ID));
+const draftRef = (test = false) => doc(db, test ? youthDraftTestPath(APP_ID) : youthDraftPath(APP_ID));
 
 // mergeFields: each field is replaced whole. With merge: true a removed candidate or team would stay in the map.
-const write = (data) => setDoc(draftRef(), { ...data, updatedAt: serverTimestamp() }, { mergeFields: [...Object.keys(data), 'updatedAt'] });
+const write = (data, test = false) => setDoc(draftRef(test), { ...data, updatedAt: serverTimestamp() }, { mergeFields: [...Object.keys(data), 'updatedAt'] });
 
 /** Ids marked as prospects in the PES editor (not published yet). */
 export const saveCandidates = (ids) => write({ candidates: [...new Set(ids.map(Number))] });
@@ -16,11 +17,38 @@ export const saveCandidates = (ids) => write({ candidates: [...new Set(ids.map(N
 /** Publishes the pool built from the PES working copy. The market function reads `pool` from then on. */
 export const publishPool = ({ pool, workspaceId }) => write({ pool, workspaceId: workspaceId || null, publishedAt: new Date().toISOString() });
 
+/**
+ * Takes the published pool off the market (they go back to regular signings); candidates and order stay.
+ * Only before the first pick: the caller checks isPoolLocked.
+ */
+export const unpublishPool = () => write({ pool: [], turnTeamId: null, publishedAt: null });
+
+/**
+ * Starts a rehearsal with this pool and the real draft's order: clean picks, no turn open.
+ */
+export const startRehearsal = ({ pool, order }) => setDoc(draftRef(true), {
+  pool, order: [...(order || [])], picks: {}, turnTeamId: null, publishedAt: new Date().toISOString(), updatedAt: serverTimestamp(),
+});
+
 /** Pick order, loaded by hand. */
-export const saveOrder = (order) => write({ order: [...order] });
+export const saveOrder = (order, { test = false } = {}) => write({ order: [...order] }, test);
 
 /** Opens the turn of one club (null closes it). */
-export const setTurn = (teamId) => write({ turnTeamId: teamId || null });
+export const setTurn = (teamId, { test = false } = {}) => write({ turnTeamId: teamId || null }, test);
+
+/** Rehearsal: the club with the turn takes a prospect, and the turn closes, as in the real draft. */
+export const pickRehearsal = ({ teamId, playerId }) => runTransaction(db, async (tx) => {
+  const snap = await tx.get(draftRef(true));
+  const picks = rehearsalPick(snap.exists() ? snap.data() : null, teamId, playerId);
+  tx.set(draftRef(true), { picks, turnTeamId: null, updatedAt: serverTimestamp() }, { mergeFields: ['picks', 'turnTeamId', 'updatedAt'] });
+});
+
+/** Rehearsal: undoes a club's pick and gives it the turn again. */
+export const undoRehearsalPick = ({ teamId }) => runTransaction(db, async (tx) => {
+  const snap = await tx.get(draftRef(true));
+  const picks = rehearsalUndo(snap.exists() ? snap.data() : null, teamId);
+  tx.set(draftRef(true), { picks, turnTeamId: teamId, updatedAt: serverTimestamp() }, { mergeFields: ['picks', 'turnTeamId', 'updatedAt'] });
+});
 
 /** Deletes the whole draft: pool, order and picks. Picked players keep their locks until the season reset. */
-export const deleteYouthDraft = () => deleteDoc(draftRef());
+export const deleteYouthDraft = ({ test = false } = {}) => deleteDoc(draftRef(test));

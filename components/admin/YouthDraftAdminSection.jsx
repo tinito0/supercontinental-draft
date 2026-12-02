@@ -8,7 +8,8 @@ import { DEFAULT_LOGO } from '../../utils/constants.js';
 import { isTeamApproved } from '../../supabase/functions/_shared/membership.js';
 import { useYouthDraft } from '../../hooks/useYouthDraft.js';
 import { nextTeamToPick } from '../../utils/youthDraft.js';
-import { deleteYouthDraft, saveOrder, setTurn } from '../../services/youthDraftService.js';
+import { deleteYouthDraft, saveOrder, setTurn, undoRehearsalPick } from '../../services/youthDraftService.js';
+import { Tabs, tabPanelProps } from '../ui/Tabs.jsx';
 import { undoYouthDraftPick } from '../../services/marketService.js';
 
 function Crest({ team }) {
@@ -24,7 +25,26 @@ function Crest({ team }) {
  * A mistaken pick is undone here and the turn goes back to that club. The pool is published from Editor PES → Promesas.
  */
 export function YouthDraftAdminSection({ allTeams, showStatusMessage }) {
-  const { draft } = useYouthDraft();
+  const { draft: rehearsal } = useYouthDraft(true, { test: true });
+  const [mode, setMode] = useState('real');
+  // The switch shows only while a rehearsal exists; ending it brings the real draft back.
+  const test = Boolean(rehearsal) && mode === 'ensayo';
+  return (
+    <div className="space-y-5">
+      {rehearsal && (
+        <Tabs tabs={[{ id: 'real', label: 'Draft real' }, { id: 'ensayo', label: 'Ensayo' }]} value={test ? 'ensayo' : 'real'}
+          onChange={setMode} label="Draft real o ensayo" idPrefix="youth-draft-mode" />
+      )}
+      <div {...(rehearsal ? tabPanelProps('youth-draft-mode', test ? 'ensayo' : 'real') : {})}>
+        <YouthDraftControls key={test ? 'test' : 'real'} test={test} allTeams={allTeams} showStatusMessage={showStatusMessage} />
+      </div>
+    </div>
+  );
+}
+
+/** Order, turns and picks of one draft document: the real one, or the admins' rehearsal when `test`. */
+function YouthDraftControls({ allTeams, showStatusMessage, test }) {
+  const { draft } = useYouthDraft(true, { test });
   const [busy, setBusy] = useState(null);
   const [addId, setAddId] = useState('');
 
@@ -58,10 +78,10 @@ export function YouthDraftAdminSection({ allTeams, showStatusMessage }) {
   const move = (index, delta) => {
     const next = [...order];
     [next[index], next[index + delta]] = [next[index + delta], next[index]];
-    run('order', () => saveOrder(next));
+    run('order', () => saveOrder(next, { test }));
   };
-  const removeFromOrder = uid => run('order', () => saveOrder(order.filter(id => id !== uid)));
-  const addToOrder = uid => { if (uid) run('order', () => saveOrder([...order, uid])); setAddId(''); };
+  const removeFromOrder = uid => run('order', () => saveOrder(order.filter(id => id !== uid), { test }));
+  const addToOrder = uid => { if (uid) run('order', () => saveOrder([...order, uid], { test })); setAddId(''); };
 
   const undo = async (uid) => {
     const entry = poolById.get(String(picks[uid]));
@@ -71,10 +91,20 @@ export function YouthDraftAdminSection({ allTeams, showStatusMessage }) {
       confirmLabel: 'Deshacer pick',
       tone: 'danger',
     });
-    if (isConfirmed) run(`undo-${uid}`, () => undoYouthDraftPick({ teamId: uid }), 'Pick deshecho: el turno volvió a ese club.');
+    if (isConfirmed) run(`undo-${uid}`, () => (test ? undoRehearsalPick({ teamId: uid }) : undoYouthDraftPick({ teamId: uid })), 'Pick deshecho: el turno volvió a ese club.');
   };
 
   const removeDraft = async () => {
+    if (test) {
+      const isConfirmed = await confirmAction({
+        title: '¿Terminar el ensayo?',
+        message: 'Se borran el grupo, el orden y los picks del ensayo. El draft real no cambia.',
+        confirmLabel: 'Terminar ensayo',
+        tone: 'danger',
+      });
+      if (isConfirmed) run('delete', () => deleteYouthDraft({ test: true }), 'Ensayo terminado.');
+      return;
+    }
     const isConfirmed = await confirmAction({
       title: '¿Borrar el draft de promesas?',
       message: 'Se eliminan el grupo publicado, el orden y los turnos. Los jugadores ya elegidos siguen en sus planteles hasta el reseteo de temporada.',
@@ -98,6 +128,13 @@ export function YouthDraftAdminSection({ allTeams, showStatusMessage }) {
         </p>
       </div>
 
+      {test && (
+        <Alert tone="warning" title="Ensayo">
+          Solo lo ven los admins. Los picks quedan en el ensayo: no fichan a nadie, no cambian presupuestos y no aparecen en el feed.
+          Cuando terminen, tocá «Terminar ensayo».
+        </Alert>
+      )}
+
       {pool.length === 0 ? (
         <EmptyState icon={Sprout} title="Todavía no hay promesas publicadas"
           description="Marcalas en Editor PES → Jugadores (ficha del jugador) y publicalas desde Editor PES → Promesas." />
@@ -110,8 +147,8 @@ export function YouthDraftAdminSection({ allTeams, showStatusMessage }) {
 
       {draft?.turnTeamId && (
         <Alert tone="info" title={`Turno abierto: ${teamName(draft.turnTeamId)}`}
-          action={<Button size="sm" className="min-h-11" loading={busy === 'turn'} onClick={() => run('turn', () => setTurn(null))}>Cerrar turno</Button>}>
-          Ese club ve el botón «Elegir» en el mercado.
+          action={<Button size="sm" className="min-h-11" loading={busy === 'turn'} onClick={() => run('turn', () => setTurn(null, { test }))}>Cerrar turno</Button>}>
+          {test ? 'En el mercado, los admins ven «Elegir» en el panel del ensayo y eligen por ese club.' : 'Ese club ve el botón «Elegir» en el mercado.'}
         </Alert>
       )}
 
@@ -139,7 +176,7 @@ export function YouthDraftAdminSection({ allTeams, showStatusMessage }) {
                   ) : (
                     !hasTurn && pool.length > 0 && (
                       <Button size="sm" variant={uid === suggested ? 'primary' : 'secondary'} className="min-h-11" loading={busy === `turn-${uid}`}
-                        onClick={() => run(`turn-${uid}`, () => setTurn(uid), `Turno abierto para ${teamName(uid)}.`)}>
+                        onClick={() => run(`turn-${uid}`, () => setTurn(uid, { test }), `Turno abierto para ${teamName(uid)}.`)}>
                         Dar turno
                       </Button>
                     )
@@ -163,7 +200,7 @@ export function YouthDraftAdminSection({ allTeams, showStatusMessage }) {
               </select>
             </label>
             {order.length === 0 && (
-              <Button className="min-h-11" loading={busy === 'order'} onClick={() => run('order', () => saveOrder(approvedTeams.map(team => team.uid)))}>
+              <Button className="min-h-11" loading={busy === 'order'} onClick={() => run('order', () => saveOrder(approvedTeams.map(team => team.uid), { test }))}>
                 Agregar los {approvedTeams.length} aprobados
               </Button>
             )}
@@ -173,7 +210,7 @@ export function YouthDraftAdminSection({ allTeams, showStatusMessage }) {
 
       {draft && (
         <div className="pt-4 border-t border-line/[0.08]">
-          <Button variant="danger" size="sm" className="min-h-11" loading={busy === 'delete'} onClick={removeDraft}>Borrar draft</Button>
+          <Button variant="danger" size="sm" className="min-h-11" loading={busy === 'delete'} onClick={removeDraft}>{test ? 'Terminar ensayo' : 'Borrar draft'}</Button>
         </div>
       )}
     </section>
