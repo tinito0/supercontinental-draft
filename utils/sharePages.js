@@ -19,6 +19,7 @@ export const STATIC_PAGES = [
   { path: '/partidos', title: `Partidos · ${SITE_NAME}`, description: 'Los partidos con los resultados oficiales y el minuto a minuto de cada partido jugado.' },
   { path: '/en-vivo', title: `En vivo · ${SITE_NAME}`, description: 'El partido que se está jugando: marcador en vivo, votá quién gana y seguí la encuesta de la copa.' },
   { path: '/estadisticas', title: `Estadísticas · ${SITE_NAME}`, description: 'Los líderes de la temporada, armados con cada partido jugado en la liga.' },
+  { path: '/mercado', title: `Mercado de pases · ${SITE_NAME}`, description: 'Los fichajes estrella de la liga: quién pagó cuánto y por quién, apenas se cierra cada pase.' },
   { path: '/reglamento', title: `Reglamento · ${SITE_NAME}`, description: 'El reglamento de la temporada: formato, puntos, desempates y copas.' },
 ];
 

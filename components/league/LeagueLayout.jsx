@@ -15,6 +15,7 @@ export const LEAGUE_NAV_LINKS = [
   { to: '/reglamento', label: 'Reglamento' },
   { to: '/torneo', label: 'Torneo' },
   { to: '/estadisticas', label: 'Estadísticas' },
+  { to: '/mercado', label: 'Mercado' },
   { to: '/partidos', label: 'Partidos' },
   { to: '/en-vivo', label: 'En vivo' },
 ];
