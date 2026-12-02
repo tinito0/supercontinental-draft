@@ -26,4 +26,9 @@ describe('withSameSeasonEvidence', () => {
     expect(f.confidence).toBe('verified');
     expect(f.evidence).toMatch(/height/);
   });
+
+  it("limits injury resistance to the values the data uses", () => {
+    const [f] = withSameSeasonEvidence([{ ...field("injuryResistance", "unverified"), bits: 2, addend: 1 }], {});
+    expect(f.max).toBe(3);
+  });
 });
