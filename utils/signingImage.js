@@ -95,19 +95,20 @@ function tinted(img, size, color) {
 
 /**
  * The buying club's crest, huge behind everything, as a soft 3D slab: a dark extrusion below, a lit rim, a highlight
- * from the upper left and a blue glow. Built small and scaled up, which also softens it (no canvas `filter`, which
- * Safari lacks).
+ * from the upper left and a blue glow. Built at 720 px (an HD crest keeps its detail; at 200 px it showed pixels once
+ * scaled to the canvas), then drawn about 1.5× bigger.
  */
 function drawCrest3D(ctx, img, x, y, size) {
   if (!img) return;
-  const S = 200;
+  const S = 720;
+  const u = S / 200; // the depth and rim offsets were tuned at 200 px
   const pad = S * 0.15;
   const layer = document.createElement('canvas');
   layer.width = layer.height = S + pad * 2;
   const l = layer.getContext('2d');
   const depth = tinted(img, S, '#02040c');
-  for (let i = 14; i > 0; i -= 1) l.drawImage(depth, pad + i * 0.5, pad + i * 1.1);
-  l.drawImage(tinted(img, S, 'rgba(160,190,255,0.9)'), pad - 1.5, pad - 1.5);
+  for (let i = 14; i > 0; i -= 1) l.drawImage(depth, pad + i * 0.5 * u, pad + i * 1.1 * u);
+  l.drawImage(tinted(img, S, 'rgba(160,190,255,0.9)'), pad - 1.5 * u, pad - 1.5 * u);
   const face = document.createElement('canvas');
   face.width = face.height = S;
   const f = face.getContext('2d');
