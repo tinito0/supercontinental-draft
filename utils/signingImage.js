@@ -1,7 +1,7 @@
 // Image of a star signing for Instagram / TikTok, drawn in the browser (canvas) with the site's fonts, the player's
 // photo and the clubs' crests, so it can be made the moment the signing happens (the club cards of
 // scripts/clubCards.mjs are built at deploy time, too late for this). Two sizes: post 4:5 and story 9:16.
-import { formatPriceShort } from './helpers.js';
+import { formatPriceShort, getPosColorClass } from './helpers.js';
 import { SITE_URL } from './sharePages.js';
 
 export const SIGNING_IMAGE_SIZES = {
@@ -13,6 +13,11 @@ const COLORS = {
   canvas: '#080b14', surface: '#101626', ink: '#f1f5f9', ink2: '#b8c2d6', crest: '#3a66c4', crestDeep: '#2c4f9c',
   lavender: '#7b78b0', accentSoft: '#93b0f2', white: '#ffffff', line: 'rgba(147,176,242,0.2)',
 };
+// The app's position colours (index.css --c-data-*, .pos-*), with their dark ink.
+const POS_FILL = {
+  'pos-delantero': '#ff4d4d', 'pos-medio': '#00b34a', 'pos-defensa': '#00aeff', 'pos-portero': '#ffc400', 'pos-default': '#b8c2d6',
+};
+const POS_INK = '#1e1e1e';
 const DISPLAY = '"Barlow Condensed", Barlow, sans-serif';
 const BODY = 'Barlow, sans-serif';
 const LEAGUE_LOGO = '/landing/crest.webp';
@@ -83,6 +88,23 @@ function drawClub(ctx, img, name, cx, top, { tile, muted }) {
  *   teamName: string, fromTeamName: string|null }} signing
  * @param {{ size?: 'post'|'story', toCrest?: string|null, fromCrest?: string|null, leagueName?: string }} options
  */
+/**
+ * The buying club's crest, huge and blurred behind everything. Drawn tiny and scaled up: a blur that also works where
+ * the canvas has no `filter` (Safari).
+ */
+function drawBlurredCrest(ctx, img, x, y, size) {
+  if (!img) return;
+  const small = document.createElement('canvas');
+  small.width = small.height = 40;
+  drawContained(small.getContext('2d'), img, 20, 20, 40);
+  ctx.save();
+  ctx.globalAlpha = 0.16;
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(small, x - size / 2, y - size / 2, size, size);
+  ctx.restore();
+}
+
 export async function renderSigningImage(signing, { size = 'post', toCrest = null, fromCrest = null, leagueName = '' } = {}) {
   const { width, height } = SIGNING_IMAGE_SIZES[size] || SIGNING_IMAGE_SIZES.post;
   const story = size === 'story';
@@ -102,6 +124,7 @@ export async function renderSigningImage(signing, { size = 'post', toCrest = nul
 
   ctx.fillStyle = COLORS.canvas;
   ctx.fillRect(0, 0, width, height);
+  drawBlurredCrest(ctx, toImg || logo, cx, height * 0.55, Math.min(width, height) * 1.05);
 
   // League band: logo, league name and the section, with the «fichaje estrella» tag at the right.
   const band = story ? 220 : 170;
@@ -157,25 +180,33 @@ export async function renderSigningImage(signing, { size = 'post', toCrest = nul
   ctx.strokeStyle = COLORS.lavender;
   ctx.beginPath(); ctx.arc(cx, cy, r - 7, -0.15 * Math.PI, 0.32 * Math.PI); ctx.stroke();
 
-  // Rating and position on a white disc over the ring.
-  if (signing.ovr || signing.pos) {
-    const d = story ? 150 : 128;
+  // Rating on a white disc over the ring, lower right.
+  const d = story ? 150 : 128;
+  const by = cy + r * 0.66;
+  if (signing.ovr) {
     const bx = cx + r * 0.72;
-    const by = cy + r * 0.66;
     ctx.fillStyle = COLORS.white;
     ctx.beginPath(); ctx.arc(bx, by, d / 2, 0, Math.PI * 2); ctx.fill();
     ctx.lineWidth = 8; ctx.strokeStyle = COLORS.crest; ctx.stroke();
     ctx.textAlign = 'center';
     ctx.fillStyle = COLORS.canvas;
-    if (signing.ovr) {
-      ctx.font = `800 ${d * 0.5}px ${DISPLAY}`;
-      ctx.fillText(String(signing.ovr), bx, by + (signing.pos ? d * 0.08 : d * 0.18));
-    }
-    if (signing.pos) {
-      ctx.fillStyle = COLORS.crest;
-      ctx.font = `700 ${d * 0.2}px ${DISPLAY}`;
-      ctx.fillText(signing.pos, bx, by + d * (signing.ovr ? 0.32 : 0.08));
-    }
+    ctx.font = `800 ${d * 0.56}px ${DISPLAY}`;
+    ctx.fillText(String(signing.ovr), bx, by + d * 0.2);
+  }
+  // Position on its own plate, lower left, in the app's colour for that line (red forwards, green midfield…).
+  if (signing.pos) {
+    const pos = String(signing.pos).toUpperCase();
+    ctx.font = `800 ${d * 0.46}px ${DISPLAY}`;
+    const pw = Math.max(d, ctx.measureText(pos).width + d * 0.5);
+    const ph = d * 0.72;
+    const px = cx - r * 0.72;
+    ctx.fillStyle = POS_FILL[getPosColorClass(pos)] || POS_FILL['pos-default'];
+    roundRect(ctx, px - pw / 2, by - ph / 2, pw, ph, 20);
+    ctx.fill();
+    ctx.lineWidth = 8; ctx.strokeStyle = COLORS.canvas; ctx.stroke();
+    ctx.fillStyle = POS_INK;
+    ctx.textAlign = 'center';
+    ctx.fillText(pos, px, by + d * 0.16);
   }
   y = cy + r + (story ? 170 : 140);
 

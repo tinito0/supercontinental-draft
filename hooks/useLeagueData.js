@@ -386,15 +386,17 @@ export function useFranchisePlayers() {
  * OVR and position from the market catalog once it loads. Same-field range + order: Firestore's automatic index.
  * @returns {{ signings: Array<object>, loading: boolean, error: string }}
  */
+const starSigningsQuery = (max) => query(
+  collection(db, `${PUBLIC_DATA}/transfers`),
+  where('price', '>=', STAR_SIGNING_MIN_PRICE), orderBy('price', 'desc'), limit(max),
+);
+
 export function useStarSignings(max = 100) {
   const [state, setState] = useState({ transfers: [], loading: true, error: '' });
   const [catalog, setCatalog] = useState(null);
 
   useEffect(() => listenWithOfflineGuard(
-    (next, error) => onSnapshot(
-      query(collection(db, `${PUBLIC_DATA}/transfers`), where('price', '>=', STAR_SIGNING_MIN_PRICE), orderBy('price', 'desc'), limit(max)),
-      METADATA, next, error,
-    ),
+    (next, error) => onSnapshot(starSigningsQuery(max), METADATA, next, error),
     {
       onData: snap => setState({ transfers: snap.docs.map(d => ({ id: d.id, ...d.data() })), loading: false, error: '' }),
       onError: (err) => {
