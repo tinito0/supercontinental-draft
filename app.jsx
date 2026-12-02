@@ -1878,7 +1878,7 @@ function App() {
                   allTeams={allTeams} onSelectPlayer={handleOpenPlayerModal} showStatusMessage={showStatusMessage} />
               )}
               {activeTab === 'Marketplace' && (
-                <YouthDraftPanel draft={youthDraft} playerById={playerById} userId={userId}
+                <YouthDraftPanel draft={youthDraft} playerById={playerById} userId={userId} isAdmin={Boolean(isAdmin)}
                   allTeams={allTeams} onSelectPlayer={handleOpenPlayerModal} showStatusMessage={showStatusMessage} />
               )}
 

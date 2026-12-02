@@ -298,8 +298,9 @@ pueden ofertar. Las que nadie elige quedan fuera del mercado común toda la temp
    Los picks del ensayo no fichan a nadie. **Terminar ensayo** lo borra.
 4. **Orden.** En Administración → Draft de promesas cargá el orden (inverso a la tabla de la temporada pasada):
    **Agregar los N aprobados** y después subí o bajá cada club.
-5. **Turnos.** En la llamada, tocá **Dar turno** en el club que elige. Ese mánager ve **Elegir** en el mercado
-   y el turno se cierra solo al elegir. **Cerrar turno** lo corta sin pick.
+5. **Turnos.** En la llamada, tocá **Dar turno** en el club que elige. Ese mánager ve las promesas disponibles y
+   **Elegir** en el mercado, y el turno se cierra solo al elegir. Los demás clubes solo ven quién elige y lo ya
+   elegido. **Cerrar turno** lo corta sin pick.
 6. **Errores.** **Deshacer pick** devuelve la promesa al grupo y el turno a ese club. **Borrar draft** borra
    grupo, orden y turnos; los ya elegidos siguen en sus planteles hasta el reinicio de temporada.
 
