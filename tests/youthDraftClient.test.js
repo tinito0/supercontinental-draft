@@ -44,10 +44,18 @@ describe('editedRating and poolEntryFromSheet', () => {
     expect(entry.stats).not.toHaveProperty('RegisteredPosition');
   });
 
+  it('publishes the edited identity under the catalog keys', () => {
+    const get = getter(sheet({ name: 'JJ Gabriel', height: 178, weight: 70, strongFootLeft: true, country: 10, country2: 0,
+      registeredPosition: 8, reputation: 4, posAMF: 2, posLMF: 1 }));
+    const { traits } = poolEntryFromSheet({ id: '7000', get, appPlayer: { OVR_CALCULADO: 56 }, position: 'MO' });
+    expect(traits).toMatchObject({ Name: 'JJ Gabriel', Age: 19, Height: 178, Weight: 70, Foot: 'Izquierdo', Country1: 10,
+      Country2: 0, POS_NOMBRE: 'MO', Grupo: 'Mediocampistas', Reputation: 4, AptitudeMO: 2, AptitudeMI: 1 });
+  });
+
   it('publishes the skills, COM styles and playing style of the sheet', () => {
-    const get = getter(sheet({ skillRabona: true, skillScissorsFeint: false, comTrickster: true, playingStyle: 1 }));
+    const get = getter(sheet({ skillRabona: true, skillScissorsFeint: false, comTrickster: true, playingStyle: 1, injuryResistance: 3 }));
     const { traits } = poolEntryFromSheet({ id: '7000', get, appPlayer: { OVR_CALCULADO: 56 }, position: 'DC' });
-    expect(traits).toMatchObject({ Rabona: true, ScissorsFeint: false, Trickster: true, PlayingStyle: 'Cazagoles' });
+    expect(traits).toMatchObject({ Rabona: true, ScissorsFeint: false, Trickster: true, PlayingStyle: 'Cazagoles', InjuryResistance: 3 });
   });
 
   it('marks 83 to 99 as in range', () => {
@@ -68,6 +76,11 @@ describe('applyYouthDraft', () => {
     expect(other).toBe(players[1]);
     expect(players[0].OVR_CALCULADO).toBe(56);
     expect(originalOvrOf(prospect)).toBe(56);
+  });
+
+  it('shows the edited name and finds the player by it', () => {
+    const [prospect] = applyYouthDraft([{ ...players[0], Name: 'E. Morrison' }], { pool: [{ id: 7000, ovr: 85, stats: {}, traits: { Name: 'JJ Gabriel' } }] });
+    expect(prospect).toMatchObject({ Name: 'JJ Gabriel', searchableName: 'jj gabriel', Name_lower: 'jj gabriel' });
   });
 
   it('shows the published skills instead of the catalog ones', () => {

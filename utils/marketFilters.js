@@ -66,6 +66,13 @@ export function getActiveFilterChips(filters) {
   VALUE_CHIPS.forEach(([key, name]) => {
     if (filters[key]) chips.push({ id: key, label: `${name} ${filters[key]}`, clear: prev => ({ ...prev, [key]: '' }) });
   });
+  if (filters.injuryMin) {
+    chips.push({
+      id: 'injury',
+      label: `Resistencia a lesiones ${filters.injuryMin === '3' ? '3' : `${filters.injuryMin}+`}`,
+      clear: prev => ({ ...prev, injuryMin: '' }),
+    });
+  }
   if (filters.versatilePos?.length) {
     const level = VERSATILE_LEVELS.find(l => l.value === (filters.versatileLevel || 2)) || VERSATILE_LEVELS[0];
     chips.push({

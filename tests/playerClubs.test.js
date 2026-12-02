@@ -81,3 +81,12 @@ describe('filter chips', () => {
     expect(labels).toEqual(['Liga Argentina · Primera', 'Club River']);
   });
 });
+
+describe('injury resistance filter chip', () => {
+  it('shows the minimum and clears it', () => {
+    const [chip] = getActiveFilterChips({ injuryMin: '2' });
+    expect(chip.label).toBe('Resistencia a lesiones 2+');
+    expect(chip.clear({ injuryMin: '2' }).injuryMin).toBe('');
+    expect(getActiveFilterChips({ injuryMin: '3' })[0].label).toBe('Resistencia a lesiones 3');
+  });
+});

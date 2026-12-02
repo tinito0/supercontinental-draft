@@ -9,7 +9,8 @@
 //   picks       { teamId: playerId }, written only by the market function
 import { playerRating, RATING_FIELDS } from '../pes/rating.js';
 import { PLAYER_EXTRA_FIELDS } from '../pes/formats/pes2021/playerExtraLayout.js';
-import { PLAYING_STYLE_BY_ID } from './constants.js';
+import { PLAYING_STYLE_BY_ID, MAPEO_POS_ID } from './constants.js';
+import { normalizarString } from './helpers.js';
 import {
   isYouthDraftEligible, youthDraftPoolIds,
   YOUTH_DRAFT_EDITED_MIN_OVR, YOUTH_DRAFT_EDITED_MAX_OVR, YOUTH_DRAFT_MAX_POOL,
@@ -75,19 +76,47 @@ export function editedRating(get) {
  */
 // Skills and COM styles of the sheet, under the catalog's keys (the CSV columns: ScissorsFeint, Trickster, …).
 const TRAIT_FIELDS = PLAYER_EXTRA_FIELDS.filter(f => f.group === 'skill' || f.group === 'comStyle');
+// Player.bin aptitude field → the catalog's AptitudeXX (scripts/main.py MAPEO_APTITUD_CSV_A_JSON), same 0/1/2 values.
+const APTITUDE_KEYS = {
+  posGK: 'PT', posCB: 'DFC', posLB: 'LI', posRB: 'LD', posDMF: 'MCD', posCMF: 'MC', posLMF: 'MI', posRMF: 'MD',
+  posAMF: 'MO', posLWF: 'EI', posRWF: 'ED', posSS: 'SD', posCF: 'DC',
+};
+// scripts/main.py MAPEO_GRUPOS: the market's position group.
+const POSITION_GROUP = {
+  PT: 'Arqueros', DFC: 'Defensores', LI: 'Defensores', LD: 'Defensores',
+  MCD: 'Mediocampistas', MC: 'Mediocampistas', MI: 'Mediocampistas', MD: 'Mediocampistas', MO: 'Mediocampistas',
+  DC: 'Delanteros', SD: 'Delanteros', EI: 'Delanteros', ED: 'Delanteros',
+};
 
 /**
- * What the market shows besides the attributes, read from the edited sheet so skills added in the PES editor are
- * published too: skills, COM styles and playing style (by name, as jugadores.json has it). Weak foot goes in stats.
+ * Everything the market sheet shows besides the attributes, read from the edited sheet under the catalog's keys, so
+ * the market shows the player as the PES editor left him: name, age, body, foot, nationalities, registered position
+ * and its group, reputation, the positions map, skills, COM styles, playing style and injury resistance.
+ * Weak foot goes in stats. A value the sheet does not have keeps the catalog's.
  */
 function traitsFromSheet(get) {
   const traits = {};
+  const put = (key, value) => { if (value !== undefined && value !== null && value !== '') traits[key] = value; };
+  const num = field => { const v = Number(get(field)); return Number.isFinite(v) ? v : undefined; };
+  put('Name', get('name') ? String(get('name')) : undefined);
+  put('Age', num('age'));
+  put('Height', num('height'));
+  put('Weight', num('weight'));
+  const left = get('strongFootLeft');
+  if (left !== undefined) put('Foot', left ? 'Izquierdo' : 'Derecho');
+  put('Country1', num('country'));
+  put('Country2', num('country2'));
+  const position = MAPEO_POS_ID[get('registeredPosition')];
+  if (position) { put('POS_NOMBRE', position); put('Grupo', POSITION_GROUP[position]); }
+  put('Reputation', num('reputation'));
+  for (const [field, key] of Object.entries(APTITUDE_KEYS)) put(`Aptitude${key}`, num(field));
   for (const f of TRAIT_FIELDS) {
     const value = get(f.name);
     if (value !== undefined) traits[f.csv] = Boolean(value);
   }
-  const style = PLAYING_STYLE_BY_ID[get('playingStyle')];
-  if (style) traits.PlayingStyle = style;
+  put('PlayingStyle', PLAYING_STYLE_BY_ID[get('playingStyle')]);
+  const injury = num('injuryResistance');
+  if (injury >= 1 && injury <= 3) traits.InjuryResistance = injury;
   return traits;
 }
 
@@ -126,6 +155,8 @@ export function applyYouthDraft(players, draft) {
     return {
       ...merged,
       ...radar,
+      // Search and sorting by name use the edited name.
+      ...(merged.Name ? { searchableName: normalizarString(merged.Name), Name_lower: String(merged.Name).toLowerCase() } : {}),
       OVR_CALCULADO: Number(entry.ovr) || player.OVR_CALCULADO,
       OVR_ORIGINAL: originalOvrOf(player),
       isYouthProspect: true,

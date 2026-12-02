@@ -311,6 +311,14 @@ export const FiltrosModal = memo(function FiltrosModal({
                 </select>
               </label>
               <label>
+                <span className="field-label">Resistencia a lesiones</span>
+                <select value={filters.injuryMin ?? ''} onChange={e => setFilters(p => ({ ...p, injuryMin: e.target.value }))} className="select">
+                  <option value="">Cualquiera</option>
+                  <option value="2">2 o más</option>
+                  <option value="3">3 (la más alta)</option>
+                </select>
+              </label>
+              <label>
                 <span className="field-label">Nacionalidad</span>
                 <span className="relative block">
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-3 pointer-events-none" aria-hidden="true" />
