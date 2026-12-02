@@ -60,14 +60,11 @@ export const MOTION_LABELS = {
  * @param {object[]} fields table.fields
  * @param {boolean} goalkeeper registered position is GK
  */
-// Editor-only additions to the market's stat groups (the market sheet has no injury resistance column).
-const EDITOR_EXTRA_STATS = { Otros: ['InjuryResistance'] };
-
 export function statGroups(fields, goalkeeper) {
   const byName = new Map(fields.map(f => [f.name, f]));
   const source = goalkeeper ? STATS_PORTERO : STATS_JUGADOR_CAMPO;
   return Object.entries(source)
-    .map(([title, keys]) => [title, [...keys, ...(EDITOR_EXTRA_STATS[title] || [])].map(k => byName.get(binName(k))).filter(Boolean)])
+    .map(([title, keys]) => [title, keys.map(k => byName.get(binName(k))).filter(Boolean)])
     .filter(([, list]) => list.length);
 }
 

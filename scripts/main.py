@@ -559,6 +559,8 @@ def procesar_datos_para_json(lista_exclusion_txt):
     df['Foot']          = df['Foot'].apply(lambda x: 'Izquierdo' if x else 'Derecho')
     df['WeakFootUsage'] = pd.to_numeric(df['WeakFootUsage'], errors='coerce').fillna(1).astype(int)
     df['WeakFootAcc']   = pd.to_numeric(df['WeakFootAcc'],   errors='coerce').fillna(1).astype(int)
+    # Resistencia a lesiones: 1 a 3 como en el juego (la ficha del mercado y los filtros la muestran así).
+    df['InjuryResistance'] = pd.to_numeric(df['InjuryResistance'], errors='coerce').fillna(1).astype(int).clip(1, 3)
     df['Reputation']    = pd.to_numeric(df['Reputation'],    errors='coerce').fillna(1).astype(int)
 
     if 'Country1' not in df.columns: df['Country1'] = 0
@@ -628,7 +630,7 @@ def procesar_datos_para_json(lista_exclusion_txt):
         'Id', 'Name', 'Age', 'Height', 'Weight', 'Foot', 'PlayingStyle',
         'OVR_CALCULADO', 'POS_NOMBRE', 'Precio', 'Reputation',
         'Grupo', 'Country1', 'Country2',
-        'Name_lower', 'WeakFootUsage', 'WeakFootAcc'
+        'Name_lower', 'WeakFootUsage', 'WeakFootAcc', 'InjuryResistance'
     ]
     columnas_heatmap = [f'Aptitude{v}' for v in MAPEO_APTITUD_CSV_A_JSON.values()]
     columnas_radar   = list(RADAR_STATS_MAP.keys())

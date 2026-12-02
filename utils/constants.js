@@ -14,7 +14,7 @@ export const STAT_NAMES_MAP = {
   'DefensiveAwareness': 'Actitud Defensiva', 'BallWinning': 'Recuperación', 'Aggression': 'Agresividad',
   'GKAwareness': 'Reflejos de PT', 'GKCatching': 'Parada de PT', 'GKClearing': 'Despeje de PT',
   'GKReflexes': 'Reacción de PT', 'GKReach': 'Estirada de PT',
-  'WeakFootAcc': 'Prec. Pie Débil', 'WeakFootUsage': 'Uso Pie Débil'
+  'WeakFootAcc': 'Prec. Pie Débil', 'WeakFootUsage': 'Uso Pie Débil', 'InjuryResistance': 'Resistencia a lesiones'
 };
 
 export const DETAILED_STAT_KEYS = {
@@ -31,14 +31,14 @@ export const STATS_JUGADOR_CAMPO = {
   'Pase y Distribución': ['LowPass', 'LoftedPass'],
   'Físico y Resistencia': ['Speed', 'Acceleration', 'Jump', 'PhysicalContact', 'Balance', 'Stamina'],
   'Defensa y Recuperación': ['DefensiveAwareness', 'BallWinning', 'Aggression'],
-  'Otros': ['WeakFootAcc', 'WeakFootUsage']
+  'Otros': ['WeakFootAcc', 'WeakFootUsage', 'InjuryResistance']
 };
 
 export const STATS_PORTERO = {
   'Porteria': ['GKAwareness', 'GKCatching', 'GKClearing', 'GKReflexes', 'GKReach'],
   'Pase y Técnica': ['LowPass', 'LoftedPass', 'BallControl', 'TightPossession'],
   'Físico': ['Speed', 'Acceleration', 'Jump', 'PhysicalContact', 'Balance', 'Stamina'],
-  'Otros': ['WeakFootAcc', 'WeakFootUsage']
+  'Otros': ['WeakFootAcc', 'WeakFootUsage', 'InjuryResistance']
 };
 
 export const PLAYER_SKILLS_MAP = {

@@ -148,7 +148,7 @@ const initialFilters = {
   grupos: {
     Delanteros: false, Mediocampistas: false, Defensores: false, Arqueros: false,
   },
-  playingStyle: '', foot: '',
+  playingStyle: '', foot: '', injuryMin: '',
   versatilePos: [], versatileLevel: 2,
   skills: Object.keys(PLAYER_SKILLS_MAP).reduce((acc, key) => ({ ...acc, [key]: false }), {}),
   wishlistOnly: false,
@@ -1055,6 +1055,7 @@ function App() {
     if (gruposSeleccionados.length) checks.push(p => gruposSeleccionados.includes(p.Grupo));
     if (isSet(f.playingStyle)) checks.push(p => p.PlayingStyle === f.playingStyle);
     if (isSet(f.foot)) checks.push(p => p.Foot === f.foot);
+    if (isSet(f.injuryMin)) { const min = Number(f.injuryMin); checks.push(p => (Number(p.InjuryResistance) || 1) >= min); }
     if (versatilePos.length) {
       // Same rule as matchesVersatility, with the AptitudeXX field names built once instead of per player.
       const fields = versatilePos.map(pos => `Aptitude${pos}`);

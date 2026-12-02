@@ -363,13 +363,16 @@ export async function pickYouthDraft({ tx, appId, catalog, user, playerId, now =
 
   const at = now.toISOString();
   const teamName = profile.data.teamName || team.data.teamName || 'Equipo';
+  // The prospect may be renamed in the PES editor: the feed uses the published name.
+  const entry = (Array.isArray(draft.data.pool) ? draft.data.pool : []).find(item => String(item?.id) === lockId);
+  const playerName = typeof entry?.name === 'string' && entry.name.trim() ? entry.name.trim() : player.Name;
   tx.create(paths.lock(lockId), { lockedBy: user.uid, teamName, lockedAt: at, isFranchise: false, isDraftee: true });
   // The REST update masks top-level fields, so the whole `picks` map is replaced, not merged.
   tx.update(paths.youthDraft, { picks: { ...picks, [user.uid]: player.Id }, turnTeamId: null, updatedAt: at });
   tx.update(paths.team(user.uid), { marketUpdatedAt: at });
   tx.create(paths.transfer(tx.newId()), {
     playerId: player.Id,
-    playerName: player.Name,
+    playerName,
     teamId: user.uid,
     teamName,
     price: 0,
@@ -377,7 +380,7 @@ export async function pickYouthDraft({ tx, appId, catalog, user, playerId, now =
     isDraftee: true,
   }, { serverTimestamps: ['timestamp'] });
 
-  return { playerId: player.Id, playerName: player.Name, teamId: user.uid };
+  return { playerId: player.Id, playerName, teamId: user.uid };
 }
 
 /** Admin: undoes a club's youth-draft pick (a mistake on the call) and gives that club the turn again. */

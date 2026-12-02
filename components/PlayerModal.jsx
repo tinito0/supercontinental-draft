@@ -315,7 +315,11 @@ const StatSection = memo(function StatSection({ title, statKeys, player }) {
           const value = player[key] || 0;
           let colorClass = '';
 
-          if (key === 'WeakFootAcc' || key === 'WeakFootUsage') {
+          if (key === 'InjuryResistance') {
+            // 1 to 3 in the game, 3 the most resistant.
+            const valNum = parseInt(value, 10);
+            colorClass = valNum >= 3 ? 'stat-c-90' : valNum === 2 ? 'stat-c-80' : 'stat-c-60';
+          } else if (key === 'WeakFootAcc' || key === 'WeakFootUsage') {
             const valNum = parseInt(value, 10);
             if (valNum === 4) colorClass = 'stat-c-90';
             else if (valNum === 3) colorClass = 'stat-c-80';

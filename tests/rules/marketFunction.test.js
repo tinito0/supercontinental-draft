@@ -379,6 +379,12 @@ describe('youth draft', () => {
     expect(await read(`${base}/public/data/player_locks/7000`)).toBeNull();
   });
 
+  it('writes the published name of a renamed prospect in the feed', async () => {
+    await setDraft({ pool: [{ id: 7000, ovr: 85, name: 'JJ Gabriel' }] });
+    await expect(pick('buyer', 7000)).resolves.toMatchObject({ playerName: 'JJ Gabriel' });
+    expect((await readAll(`${base}/public/data/transfers`))[0]).toMatchObject({ playerName: 'JJ Gabriel' });
+  });
+
   it('keeps every prospect of the pool out of the regular market, picked or not', async () => {
     await setDraft();
     await expectMarketError(sign('mallory', 7000), /draft de promesas/);
