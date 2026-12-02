@@ -43,7 +43,7 @@ export const TeamsAdminSection = memo(function TeamsAdminSection({
   const [editingTeam, setEditingTeam] = useState(null);
   // «Cambiar manager»: the pending, empty team that receives an existing club (ClubTransferDialog).
   const [transferTarget, setTransferTarget] = useState(null);
-  const [formData, setFormData] = useState({ teamName: '', budget: '', logoUrl: '', country: 204, manualStats: {} });
+  const [formData, setFormData] = useState({ teamName: '', budget: '', logoUrl: '', crestHdUrl: '', country: 204, manualStats: {} });
   const [formErrors, setFormErrors] = useState({});
   const [countryOptions, setCountryOptions] = useState([]);
   const [isSaving, setIsSaving] = useState(false);
@@ -145,6 +145,7 @@ export const TeamsAdminSection = memo(function TeamsAdminSection({
       teamName: team.teamName,
       budget: String(team.budget),
       logoUrl: team.logoUrl,
+      crestHdUrl: team.crestHdUrl || '',
       country: team.country || 204,
       manualStats: team.manualStats || {},
     });
@@ -177,8 +178,13 @@ export const TeamsAdminSection = memo(function TeamsAdminSection({
       return;
     }
     try {
-      const url = await uploadClubCrest(editingTeam.uid, file);
-      setFormData(prev => ({ ...prev, logoUrl: url }));
+      // Two copies: the small one for the whole site, an HD one (up to 1024 px) only for the signing images.
+      const hdFile = await resizeImageFile(picked, { max: 1024 });
+      const [url, hdUrl] = await Promise.all([
+        uploadClubCrest(editingTeam.uid, file),
+        validateLogoFile(hdFile) ? Promise.resolve('') : uploadClubCrest(editingTeam.uid, hdFile, { hd: true }).catch(() => ''),
+      ]);
+      setFormData(prev => ({ ...prev, logoUrl: url, crestHdUrl: hdUrl }));
       showStatusMessage('success', 'Escudo subido. Guardá para publicarlo.');
     } catch (err) {
       console.error(err);
@@ -225,6 +231,7 @@ export const TeamsAdminSection = memo(function TeamsAdminSection({
         teamName: formData.teamName.trim(),
         budget: budget.value,
         logoUrl: formData.logoUrl || DEFAULT_LOGO,
+        crestHdUrl: formData.crestHdUrl || '',
         country: Number(formData.country) || 204,
         manualStats: formData.manualStats || {},
       };

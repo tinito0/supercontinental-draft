@@ -2,7 +2,8 @@
 // `league-media` (_shared/leagueMedia.js). The caller sends its Firebase ID token; kits accept the admin or a web
 // editor (league_editors/{uid} in Firestore), crests only the admin.
 //   POST ?kind=kit&team=<id>&slot=home|away|third   body: the image (png, jpg, webp)
-//   POST ?kind=crest&team=<id>
+//   POST ?kind=crest&team=<id>[&variant=hd]      (admin; HD = the copy for the signing images)
+//   POST ?kind=player&player=<game id>            (admin; a cut-out photo for the signing images)
 // Secrets: FIREBASE_SERVICE_ACCOUNT (already set for the other functions). SUPABASE_URL and
 // SUPABASE_SERVICE_ROLE_KEY come with every Edge Function. Optional: COMMUNITY_ALLOWED_ORIGINS (comma separated).
 // Deploy with --no-verify-jwt: the token is Firebase's, not Supabase's.

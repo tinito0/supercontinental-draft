@@ -32,6 +32,7 @@ export function isTeamFormDirty(team, form) {
   return (form.teamName ?? '') !== (team.teamName ?? '')
     || String(form.budget ?? '') !== String(team.budget ?? '')
     || (form.logoUrl ?? '') !== (team.logoUrl ?? '')
+    || (form.crestHdUrl ?? '') !== (team.crestHdUrl ?? '')
     || Number(form.country) !== Number(team.country || 204)
     || norm(form.manualStats) !== norm(team.manualStats);
 }

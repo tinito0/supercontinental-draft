@@ -1,6 +1,6 @@
 import { auth } from '../config/firebase.js';
 
-/* Kits and crests of the league site go to Supabase Storage through the Edge Function `league-media`
+/* Kits, crests (site size and HD) and players' cut-out photos of the league site go to Supabase Storage through the Edge Function `league-media`
    (supabase/functions/_shared/leagueMedia.js), which checks the Firebase session: kits for the admin or a web
    editor, crests for the admin. Returns the image's public link. */
 
@@ -29,6 +29,11 @@ export function uploadClubKitImage(teamId, slot, image) {
   return uploadLeagueMedia({ kind: 'kit', team: teamId, slot }, image);
 }
 
-export function uploadClubCrest(teamId, image) {
-  return uploadLeagueMedia({ kind: 'crest', team: teamId }, image);
+export function uploadClubCrest(teamId, image, { hd = false } = {}) {
+  return uploadLeagueMedia({ kind: 'crest', team: teamId, ...(hd ? { variant: 'hd' } : {}) }, image);
+}
+
+/** A player's cut-out photo for the signing images (utils/cutoutImage.js prepares it). Admin only. */
+export function uploadPlayerCutout(playerId, image) {
+  return uploadLeagueMedia({ kind: 'player', player: String(playerId) }, image);
 }

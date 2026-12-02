@@ -1,5 +1,5 @@
 import React, { memo, useEffect, useMemo, useState } from 'react';
-import { ArrowDown, ArrowUp, BookOpen, ExternalLink, History, Plus, Save, Shield, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, BookOpen, ExternalLink, History, ImagePlus, Plus, Save, Shield, Trash2 } from 'lucide-react';
 import { auth } from '../../config/firebase.js';
 import { Tabs, tabPanelProps } from '../ui/Tabs.jsx';
 import { Field } from '../ui/Field.jsx';
@@ -11,6 +11,7 @@ import { isTeamApproved } from '../../supabase/functions/_shared/membership.js';
 import { saveClub, saveLeagueHistory, saveSeasonRules } from '../../services/leagueContentService.js';
 import { LeagueEditorsPanel } from './LeagueEditorsPanel.jsx';
 import { ClubProfileEditor } from './ClubProfileEditor.jsx';
+import { PlayerCutoutsAdmin } from './PlayerCutoutsAdmin.jsx';
 import {
   LEAGUE_HISTORY_DOC,
   MAX_STORY_LENGTH,
@@ -28,6 +29,8 @@ const SECTIONS = [
   { id: 'clubes', label: 'Clubes', icon: Shield },
   { id: 'reglamento', label: 'Reglamento', icon: BookOpen },
 ];
+// Only the admin uploads photos (league-media and firestore.rules).
+const ADMIN_SECTIONS = [...SECTIONS, { id: 'fotos', label: 'Fotos de fichajes', icon: ImagePlus }];
 
 const PARAGRAPH_HELP = 'Separá los párrafos con una línea en blanco. Se publica como texto, sin formato.';
 
@@ -211,7 +214,7 @@ export const LeagueContentAdminSection = memo(function LeagueContentAdminSection
           Lo que se ve en la portada del sitio. Cada texto se publica al guardarlo; si queda vacío, la web muestra que todavía no se cargó.
         </p>
       </div>
-      <Tabs tabs={SECTIONS} value={section} onChange={changeSection} label="Textos de la web pública" idPrefix="league-content" />
+      <Tabs tabs={canManageEditors ? ADMIN_SECTIONS : SECTIONS} value={section} onChange={changeSection} label="Textos de la web pública" idPrefix="league-content" />
       <div {...tabPanelProps('league-content', section)}>
       {section === 'liga' && (
         <StoryEditor
@@ -225,6 +228,7 @@ export const LeagueContentAdminSection = memo(function LeagueContentAdminSection
       )}
       {section === 'clubes' && <ClubStories allTeams={allTeams} showStatusMessage={showStatusMessage} />}
       {section === 'reglamento' && <SeasonRulesEditor showStatusMessage={showStatusMessage} />}
+      {section === 'fotos' && canManageEditors && <PlayerCutoutsAdmin showStatusMessage={showStatusMessage} />}
       </div>
       {canManageEditors && <LeagueEditorsPanel allTeams={allTeams} showStatusMessage={showStatusMessage} />}
     </section>
