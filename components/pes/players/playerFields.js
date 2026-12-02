@@ -77,7 +77,7 @@ export const FIELD_LABELS = {
   country: 'Nacionalidad', country2: 'Segunda nacionalidad', age: 'Edad', height: 'Altura (cm)', weight: 'Peso (kg)',
   strongFootLeft: 'Pie hábil', registeredPosition: 'Posición registrada', playingStyle: 'Estilo de juego',
   form: 'Forma', injuryResistance: 'Resistencia a lesiones', reputation: 'Reputación', playingAttitude: 'Actitud',
-  nationalCaps: 'Partidos con la selección', legend: 'Leyenda', leftHanded: 'Mano izquierda', goldenBallWinner: 'Ganó el Balón de Oro',
+  nationalCaps: 'Partidos selección', legend: 'Leyenda', leftHanded: 'Mano izquierda', goldenBallWinner: 'Ganó el Balón de Oro',
 };
 
 /** Colour class of a stat (same scale as PlayerModal; weak-foot values use their 1–4 scale). */
@@ -105,7 +105,7 @@ export const SKILL_GROUPS = [
 
 /** EDIT fields with no Player.bin counterpart, in Spanish, by group (the rest are edited through the Player.bin field). */
 export const EDIT_ONLY_GROUPS = [
-  ['Arquero', { gk: 'Actitud de arquero', catching: 'Atajada', clearing: 'Despeje', reflex: 'Reflejos', cover: 'Cobertura' }],
+  ['Arquero', { gk: 'Actitud', catching: 'Atajada', clearing: 'Despeje', reflex: 'Reflejos', cover: 'Cobertura' }],
   ['Posiciones sin identificar', { pos9: 'Posición 9', pos10: 'Posición 10', pos11: 'Posición 11', pos12: 'Posición 12' }],
   ['Cuerpo', {
     head_len: 'Cabeza: largo', head_wid: 'Cabeza: ancho', head_dep: 'Cabeza: profundidad',

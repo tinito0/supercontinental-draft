@@ -58,8 +58,9 @@ export function ProfileHeader({ playerId, get, appPlayer, countryName, rating, b
       <div className="relative shrink-0">
         <PlayerPhoto id={playerId} name={name} className="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl border border-line/15" />
         {ovr && (
-          // Keyed by value: each change re-enters the number, so the rating visibly reacts to the edit.
-          <span key={ovr} className={`absolute -bottom-2 -right-2 min-w-11 h-11 px-1.5 rounded-xl flex items-center justify-center font-display num text-2xl font-bold shadow-lg animate-in zoom-in-95 fade-in ${getStatAndOvrColorClass(ovr)}`}
+          // Keyed by value: each change re-enters the number (score-pop, the live score's number pop-in), so the rating
+          // visibly reacts to the edit.
+          <span key={ovr} className={`absolute -bottom-2 -right-2 min-w-11 h-11 px-1.5 rounded-xl flex items-center justify-center font-display num text-2xl font-bold shadow-lg score-pop ${getStatAndOvrColorClass(ovr)}`}
             title="Media en su posición registrada, con la fórmula del juego" aria-live="polite" aria-label={`Media ${ovr}`}>{ovr}</span>
         )}
         {delta !== 0 && (
@@ -69,7 +70,7 @@ export function ProfileHeader({ playerId, get, appPlayer, countryName, rating, b
       </div>
       <div className="min-w-0">
         <p className="eyebrow">Player.bin · id <span className="num">{playerId}</span></p>
-        <h2 className="font-display text-3xl sm:text-4xl font-bold leading-none text-ink tracking-tight truncate mt-1">{name}</h2>
+        <h2 className="font-display text-2xl sm:text-4xl font-bold leading-tight sm:leading-none text-ink tracking-tight line-clamp-2 sm:truncate break-words mt-1">{name}</h2>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 mt-2.5 text-sm text-ink-2">
           <span className={`px-2 py-0.5 rounded-md text-xs font-bold ${getPosColorClass(pos)}`}>{pos}</span>
           {country > 0 && (

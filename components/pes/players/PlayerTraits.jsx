@@ -1,4 +1,5 @@
 import React from 'react';
+import { Check } from 'lucide-react';
 import { FieldInput, ModifiedDot } from '../PesUi.jsx';
 import { EDIT_PLAYER_FIELDS, isModCelebration } from '../../../pes/formats/pes2021/editLayout.js';
 import { opKey } from '../opKeys.js';
@@ -20,7 +21,12 @@ export function TraitToggles({ fields, get, canEdit, isModified, commit, label }
               enabled:active:scale-[0.97] disabled:cursor-default
               ${on ? 'bg-accent/15 border-accent/50 text-ink' : 'bg-raised border-line/[0.14] text-ink-2 enabled:hover:border-line/30 enabled:hover:text-ink'}
               ${modified ? 'outline outline-2 outline-accent-soft' : ''}`}>
-            <span className="flex items-center gap-1.5">{traitLabel(f)}{modified && <ModifiedDot />}</span>
+            <span className="flex items-center gap-1.5">
+              {/* The state is not only a colour: the ones the player has carry a check that pops in when added. */}
+              {on && <Check className="w-4 h-4 shrink-0 text-accent-soft animate-in fade-in zoom-in-75" aria-hidden="true" strokeWidth={3} />}
+              <span className="min-w-0">{traitLabel(f)}</span>
+              {modified && <ModifiedDot />}
+            </span>
           </button>
         );
       })}
