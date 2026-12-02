@@ -1,6 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { Users, Undo2, Search } from 'lucide-react';
-import { Card, Group, FieldInput } from './PesUi.jsx';
+import { Card, Group, FieldInput, ModifiedDot } from './PesUi.jsx';
 import { EmptyState } from '../ui/EmptyState.jsx';
 import { Alert } from '../ui/Alert.jsx';
 import { Tabs, tabPanelProps } from '../ui/Tabs.jsx';
@@ -211,7 +211,9 @@ function PlayerEditor({ pes, table, playerId, fieldOf, canEdit, modified, onAppl
 
       {youthDraft !== undefined && tab === 'ficha' && <YouthDraftToggle playerId={playerId} get={get} appPlayer={appPlayer} draft={youthDraft} />}
 
-      <div {...tabPanelProps(idPrefix, tab)} className="space-y-4">
+      {/* Keyed by tab: the new section enters 8 px from below with a fade (transitions.dev «Panel reveal» at the app's
+          scale), so switching tabs reads as a change of section rather than a jump. */}
+      <div key={tab} {...tabPanelProps(idPrefix, tab)} className="space-y-4 animate-in fade-in slide-in-from-bottom">
         {tab === 'ficha' && (
           <Card>
             <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_17rem]">
@@ -227,7 +229,7 @@ function PlayerEditor({ pes, table, playerId, fieldOf, canEdit, modified, onAppl
             <p className="flex items-center gap-2 rounded-xl border border-line/[0.14] bg-surface/95 backdrop-blur px-4 py-2 shadow-lg text-sm text-ink-2">
               <span className="truncate font-semibold text-ink">{get('name')}</span>
               <span className="ml-auto">Media</span>
-              <span key={rating} className={`num font-display text-lg font-bold px-1.5 rounded-md animate-in zoom-in-95 fade-in ${getStatAndOvrColorClass(rating)}`}>{rating}</span>
+              <span key={rating} className={`num font-display text-lg font-bold px-1.5 rounded-md score-pop ${getStatAndOvrColorClass(rating)}`}>{rating}</span>
               {rating !== baseRating && baseRating != null && (
                 <span className={`num text-xs font-bold ${rating > baseRating ? 'text-success-soft' : 'text-danger-soft'}`}>{rating > baseRating ? '+' : ''}{rating - baseRating}</span>
               )}
@@ -266,7 +268,7 @@ function PlayerEditor({ pes, table, playerId, fieldOf, canEdit, modified, onAppl
           <>
             {others.length > 0 && (
               <Card title="Otros datos" description="Los campos con candado se muestran pero no se editan.">
-                <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                <div className="grid gap-3 grid-cols-2 xl:grid-cols-4">
                   {others.map(f => (
                     <FieldInput key={f.name} field={f} value={get(f.name)} readOnly={!canEdit} label={FIELD_LABELS[f.name] || statLabel(f.name)}
                       modified={isModified(f.name)} onCommit={v => commit(f.name, v)} />
@@ -282,6 +284,19 @@ function PlayerEditor({ pes, table, playerId, fieldOf, canEdit, modified, onAppl
   );
 }
 
+function YesNoField({ label, value, readOnly, modified, onCommit }) {
+  return (
+    <label className={`flex flex-col gap-1 text-xs ${modified ? 'text-accent-soft' : 'text-ink-2'}`}>
+      <span className="flex items-center gap-1.5">{label}{modified && <ModifiedDot />}</span>
+      <select className={`select ${modified ? 'border-accent/50' : ''}`} value={value ? 1 : 0} disabled={readOnly}
+        onChange={e => { const v = Number(e.target.value); if (v !== (value ? 1 : 0)) onCommit(v); }}>
+        <option value={0}>No</option>
+        <option value={1}>Sí</option>
+      </select>
+    </label>
+  );
+}
+
 /** EDIT fields with no Player.bin counterpart, grouped and in Spanish. */
 function EditOnlyFields({ pes, playerId, canEdit, modified, onApply }) {
   const values = pes.ws.edit.readPlayer(playerId);
@@ -293,12 +308,16 @@ function EditOnlyFields({ pes, playerId, canEdit, modified, onApply }) {
       <div className="space-y-6">
         {groups.map(([title, list]) => (
           <Group key={title} title={title}>
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-              {list.map(([name, label]) => (
-                <FieldInput key={name} field={EDIT_BY_NAME.get(name)} value={values[name]} label={label} readOnly={!canEdit}
-                  modified={modified.has(opKey({ type: 'edit.player.set', target: { playerId }, field: name }))}
-                  onCommit={value => onApply([{ type: 'edit.player.set', target: { playerId }, field: name, value }])} />
-              ))}
+            <div className="grid gap-3 grid-cols-2 xl:grid-cols-4">
+              {list.map(([name, label]) => {
+                const field = EDIT_BY_NAME.get(name);
+                const isModified = modified.has(opKey({ type: 'edit.player.set', target: { playerId }, field: name }));
+                const commit = value => onApply([{ type: 'edit.player.set', target: { playerId }, field: name, value }]);
+                // A one-bit EDIT field is a yes/no, not a 0–1 number box.
+                return field.bits === 1
+                  ? <YesNoField key={name} label={label} value={values[name]} readOnly={!canEdit} modified={isModified} onCommit={commit} />
+                  : <FieldInput key={name} field={field} value={values[name]} label={label} readOnly={!canEdit} modified={isModified} onCommit={commit} />;
+              })}
             </div>
           </Group>
         ))}
