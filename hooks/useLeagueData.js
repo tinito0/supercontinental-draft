@@ -8,6 +8,7 @@ import { parseMatchDoc } from '../utils/matchCenter.js';
 import { franchiseByTeam, franchiseIdsOf } from '../utils/franchisePlayers.js';
 import { OFFLINE_MESSAGE } from '../utils/leagueDataErrors.js';
 import { retryDelay } from '../utils/retryDelay.js';
+import { STAR_SIGNING_MIN_PRICE, starSignings } from '../utils/starSignings.js';
 // The market catalog (id → price, age, OVR, name, position): ~0.4 MB gzipped against 2.3 MB for the full one.
 import marketCatalogUrl from '../supabase/functions/_shared/catalog.json?url';
 
@@ -378,4 +379,38 @@ export function useFranchisePlayers() {
 
   const byTeamId = useMemo(() => franchiseByTeam(state.locks, catalog), [state.locks, catalog]);
   return { byTeamId, loading: state.loading, error: state.error };
+}
+
+/**
+ * Star signings for /mercado (utils/starSignings.js): live transfers from STAR_SIGNING_MIN_PRICE up, completed with
+ * OVR and position from the market catalog once it loads. Same-field range + order: Firestore's automatic index.
+ * @returns {{ signings: Array<object>, loading: boolean, error: string }}
+ */
+export function useStarSignings(max = 100) {
+  const [state, setState] = useState({ transfers: [], loading: true, error: '' });
+  const [catalog, setCatalog] = useState(null);
+
+  useEffect(() => listenWithOfflineGuard(
+    (next, error) => onSnapshot(
+      query(collection(db, `${PUBLIC_DATA}/transfers`), where('price', '>=', STAR_SIGNING_MIN_PRICE), orderBy('price', 'desc'), limit(max)),
+      METADATA, next, error,
+    ),
+    {
+      onData: snap => setState({ transfers: snap.docs.map(d => ({ id: d.id, ...d.data() })), loading: false, error: '' }),
+      onError: (err) => {
+        console.error('[useStarSignings]', err);
+        setState(prev => ({ ...prev, loading: false, error: 'No se pudieron cargar los fichajes.' }));
+      },
+      onOffline: () => setState(offlineState),
+    },
+  ), [max]);
+
+  useEffect(() => {
+    let alive = true;
+    loadMarketCatalog().then(c => { if (alive) setCatalog(c); }).catch(() => { /* without it, no OVR on old signings */ });
+    return () => { alive = false; };
+  }, []);
+
+  const signings = useMemo(() => starSignings(state.transfers, catalog), [state.transfers, catalog]);
+  return { signings, loading: state.loading, error: state.error };
 }

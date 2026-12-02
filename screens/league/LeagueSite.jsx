@@ -17,6 +17,7 @@ const LeagueMatchScreen = lazy(() => import('./LeagueMatchScreen.jsx'));
 const LeagueLiveScreen = lazy(() => import('./LeagueLiveScreen.jsx'));
 const LeagueRulesScreen = lazy(() => import('./LeagueRulesScreen.jsx'));
 const LeaguePlayerScreen = lazy(() => import('./LeaguePlayerScreen.jsx'));
+const LeagueMarketScreen = lazy(() => import('./LeagueMarketScreen.jsx'));
 const LeagueNotFoundScreen = lazy(() => import('./LeagueNotFoundScreen.jsx'));
 
 export default function LeagueSite() {
@@ -29,6 +30,7 @@ export default function LeagueSite() {
         <Route path="equipos/:userId" element={<LeagueClubScreen />} />
         <Route path="torneo" element={<LeagueTournamentScreen />} />
         <Route path="estadisticas" element={<LeagueStatsScreen />} />
+        <Route path="mercado" element={<LeagueMarketScreen />} />
         <Route path="partidos" element={<LeagueMatchesScreen />} />
         <Route path="partidos/:matchKey" element={<LeagueMatchScreen />} />
         <Route path="en-vivo" element={<LeagueLiveScreen />} />
