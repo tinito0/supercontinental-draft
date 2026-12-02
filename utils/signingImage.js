@@ -205,30 +205,51 @@ function drawPrice(ctx, price, cx, top, fontSize, plateH) {
   ctx.fillText(text, cx, top + plateH * 0.8);
 }
 
-/** Both clubs in one row: crest tiles beside the names, an arrow between them. */
+/**
+ * Both clubs in one row: name, crest tile, arrow, crest tile, name. The row is centred as a whole, measured with both
+ * names, so a short one («Mercado») next to a long one does not push it to a side.
+ */
 function drawClubRow(ctx, { fromImg, fromName, toImg, toName }, cx, top, tile, story) {
   const fontSize = story ? 34 : 28;
-  const side = (img, name, x, buyer) => {
+  const gap = 18;
+  const arrowSpace = story ? 110 : 90;
+  const maxName = (cx * 2 - 120 - tile * 2 - arrowSpace - gap * 2) / 2;
+  const setFont = buyer => fitText(ctx, buyer ? toName : fromName, { weight: buyer ? 700 : 600, family: BODY, start: fontSize, min: 20, maxWidth: maxName });
+  setFont(false);
+  const fromW = ctx.measureText(fromName).width;
+  const fromFont = ctx.font;
+  setFont(true);
+  const toW = ctx.measureText(toName).width;
+  const toFont = ctx.font;
+  const total = fromW + gap + tile + arrowSpace + tile + gap + toW;
+  const left = cx - total / 2;
+  const fromX = left + fromW + gap + tile / 2;
+  const toX = fromX + tile / 2 + arrowSpace + tile / 2;
+  const baseline = top + tile / 2 + fontSize * 0.36;
+  const tileAt = (img, x) => {
     ctx.fillStyle = COLORS.white;
     roundRect(ctx, x - tile / 2, top, tile, tile, 20);
     ctx.fill();
     if (img) drawContained(ctx, img, x, top + tile / 2, tile * 0.74);
-    ctx.fillStyle = buyer ? COLORS.ink : COLORS.ink2;
-    const left = x < cx;
-    ctx.textAlign = left ? 'right' : 'left';
-    fitText(ctx, name, { weight: buyer ? 700 : 600, family: BODY, start: fontSize, min: 20, maxWidth: cx - tile - 130 });
-    ctx.fillText(name, x + (left ? -tile / 2 - 18 : tile / 2 + 18), top + tile / 2 + fontSize * 0.36);
   };
-  side(fromImg, fromName, cx - 90, false);
-  side(toImg, toName, cx + 90, true);
+  tileAt(fromImg, fromX);
+  tileAt(toImg, toX);
+  ctx.textAlign = 'right';
+  ctx.font = fromFont;
+  ctx.fillStyle = COLORS.ink2;
+  ctx.fillText(fromName, fromX - tile / 2 - gap, baseline);
+  ctx.textAlign = 'left';
+  ctx.font = toFont;
+  ctx.fillStyle = COLORS.ink;
+  ctx.fillText(toName, toX + tile / 2 + gap, baseline);
   ctx.textAlign = 'center';
   ctx.fillStyle = COLORS.accentSoft;
   ctx.font = `700 ${story ? 44 : 38}px ${DISPLAY}`;
-  ctx.fillText('→', cx, top + tile / 2 + 14);
+  ctx.fillText('→', (fromX + toX) / 2, top + tile / 2 + 14);
 }
 
 /**
- * Layout with a cut-out photo (league_content/player_cutouts): the player big on the right, fading into the canvas
+ * Layout with a cut-out photo (league_content/player_cutouts): the player big in the middle, fading into the canvas
  * from the waist down; rating and position in a column at the left; name, price, clubs and the site at the bottom.
  */
 function drawCutoutLayout(ctx, { width, height, story, band, signing, cutout, fromImg, toImg, logo }) {
