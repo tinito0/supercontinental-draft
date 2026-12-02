@@ -47,8 +47,8 @@ export function LeagueLeaders() {
         <LeaderList title="Goleadores" rows={scorers} field="goals" />
         <LeaderList title="Asistencias" rows={assisters} field="assists" />
       </div>
-      <Link to="/torneo?tab=goleadores" className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-accent-soft hover:text-ink">
-        Tabla completa en Torneo
+      <Link to="/estadisticas" className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-accent-soft hover:text-ink">
+        Ver todo en Estadísticas
       </Link>
     </div>
   );

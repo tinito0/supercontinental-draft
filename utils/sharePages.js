@@ -15,7 +15,7 @@ export const STATIC_PAGES = [
   { path: '/', title: SITE_NAME, description: 'La liga de eFootball PES 2021: resultados, tabla, copas y la historia de cada club.' },
   { path: '/historia', title: `Historia · ${SITE_NAME}`, description: 'Cómo nació la SuperContinental League y todo lo que pasó temporada por temporada.' },
   { path: '/equipos', title: `Equipos · ${SITE_NAME}`, description: 'Los clubes de la SuperContinental League: escudos, estadios, palmarés y planteles.' },
-  { path: '/torneo', title: `Torneo · ${SITE_NAME}`, description: 'La tabla oficial, la Copa de Oro, la Copa de Plata y los goleadores, actualizados con cada resultado.' },
+  { path: '/torneo', title: `Torneo · ${SITE_NAME}`, description: 'La tabla oficial, la Copa de Oro y la Copa de Plata, actualizadas con cada resultado.' },
   { path: '/partidos', title: `Partidos · ${SITE_NAME}`, description: 'Los partidos con los resultados oficiales y el minuto a minuto de cada partido jugado.' },
   { path: '/en-vivo', title: `En vivo · ${SITE_NAME}`, description: 'El partido que se está jugando: marcador en vivo, votá quién gana y seguí la encuesta de la copa.' },
   { path: '/estadisticas', title: `Estadísticas · ${SITE_NAME}`, description: 'Los líderes de la temporada, armados con cada partido jugado en la liga.' },
