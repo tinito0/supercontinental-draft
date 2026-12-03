@@ -10,6 +10,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { auth, db, storage, firebaseInitializationError } from './config/firebase.js';
 import { LinkGoogleScreen } from './screens/LinkGoogleScreen.jsx';
 import { MarketClosedBanner } from './components/MarketClosedBanner.jsx';
+import { MarketClosedScreen } from './screens/MarketClosedScreen.jsx';
 import { PendingApprovalScreen } from './screens/PendingApprovalScreen.jsx';
 import { isTeamApproved } from './supabase/functions/_shared/membership.js';
 import { missedOfferNotifications } from './utils/missedEvents.js';
@@ -33,7 +34,7 @@ import { applyYouthDraft, unpickedPoolIds } from './utils/youthDraft.js';
 import { fetchPlayerClubs, withClubs } from './utils/playerClubs.js';
 import { useSquadSync } from './hooks/useSquadSync.js';
 import { isMarketOpen as isMarketOpenFor } from './supabase/functions/_shared/market.js';
-import { parseOpenTime } from './supabase/functions/_shared/marketTime.js';
+import { marketStateAt, nextMarketChange } from './supabase/functions/_shared/marketTime.js';
 import { useKeyboardShortcuts, isTyping } from './hooks/useKeyboardShortcuts.js';
 import { BaseModal, hasOpenBaseModal } from './components/ui/BaseModal.jsx';
 import { useScrollRestore } from './hooks/useScrollRestore.js';
@@ -728,19 +729,22 @@ function App() {
     getPrivateCartDocRef, getPrivateProfileRef, getPublicTeamRef,
   });
 
-  // Mercado programado: re-renderizar en el momento de apertura (antes la pantalla de mantenimiento
-  // seguía hasta que otra cosa cambiara). setTimeout acepta hasta ~24,8 días; más lejos, se reprograma.
-  const [, setMarketClock] = useState(0);
-  const scheduledOpenAt = marketStatus?.status === 'scheduled' ? parseOpenTime(marketStatus.openTime)?.getTime() : null;
+  // Mercado programado (ventanas de franquicia y general con apertura y cierre): el estado se recalcula en el
+  // instante en que una ventana abre o cierra. setTimeout acepta hasta ~24,8 días; más lejos, se reprograma.
+  const [marketClock, setMarketClock] = useState(0);
+  // marketClock in the deps is the tick that re-reads the clock at each change.
+  const marketState = useMemo(() => marketStateAt(marketStatus), [marketStatus, marketClock]);
+  const nextMarketChangeAt = nextMarketChange(marketState)?.getTime() ?? null;
   useEffect(() => {
-    if (!scheduledOpenAt) return undefined;
-    const wait = scheduledOpenAt - Date.now();
-    if (wait <= 0) return undefined;
+    if (!nextMarketChangeAt) return undefined;
+    const wait = Math.max(0, nextMarketChangeAt - Date.now());
     const timer = setTimeout(() => setMarketClock(tick => tick + 1), Math.min(wait + 500, 2147483000));
     return () => clearTimeout(timer);
-  }, [scheduledOpenAt]);
-  // Same rule as the server (supabase/functions/_shared/market.js). A closed market used to replace the whole app
-  // with a maintenance screen; now everything stays usable and only signing, offers and releases wait for it.
+  }, [nextMarketChangeAt]);
+  // The config with the status it has right now ('open', 'FranchiseMarket' or 'closed'): what every view reads.
+  const effectiveMarket = useMemo(() => ({ ...marketStatus, status: marketState.status }), [marketStatus, marketState.status]);
+  // Same rule as the server (supabase/functions/_shared/market.js). Closed, managers don't enter the draft
+  // (MarketClosedScreen); admins and early access do.
   const isMarketOpen = isMarketOpenFor(marketStatus, allTeams?.[userId], isAdmin);
   const shouldLoadPlayerDatabase = useMemo(() => {
     if (location.pathname.startsWith('/team/') || location.pathname.startsWith('/tactics/view/')) {
@@ -1033,7 +1037,7 @@ function App() {
     // returned as is. An empty or missing field means «not set».
     const isSet = v => v !== '' && v !== undefined && v !== null;
     const checks = [];
-    if (marketStatus.status === 'FranchiseMarket') checks.push(isFranchiseEligible);
+    if (effectiveMarket.status === 'FranchiseMarket') checks.push(isFranchiseEligible);
     if (draftBlockedIds.size) checks.push(p => !draftBlockedIds.has(String(p.Id)));
     if (f.region) checks.push(p => getRegionById(p.Country1) === f.region);
     if (f.league) checks.push(p => p.Liga === f.league);
@@ -1076,7 +1080,7 @@ function App() {
       for (let i = 0; i < checks.length; i++) if (!checks[i](p)) return false;
       return true;
     });
-  }, [sortedPlayers, deferredFilters, normalizedCountryNamesById, userProfile?.wishlist, marketStatus, debouncedName, draftBlockedIds]);
+  }, [sortedPlayers, deferredFilters, normalizedCountryNamesById, userProfile?.wishlist, effectiveMarket, debouncedName, draftBlockedIds]);
 
   const resetFilters = useCallback(() => {
     setFilters(prev => ({ ...initialFilters, name: prev.name }));
@@ -1383,7 +1387,7 @@ function App() {
     }
 
     // Alerta 2: Mercado Cerrado - solo si no fue descartada
-    if (marketStatus.status === 'closed' && !dismissedNotifIdsRef.current.has('system-market-closed')) {
+    if (effectiveMarket.status === 'closed' && !dismissedNotifIdsRef.current.has('system-market-closed')) {
       systemNotifs.push({
         id: 'system-market-closed',
         category: 'system',
@@ -1402,7 +1406,7 @@ function App() {
       const nonSystem = prev.filter(notif => notif.category !== 'system');
       return [...updatedSystem, ...nonSystem].slice(0, 40);
     });
-  }, [remainingBudget, budgetStatus, marketStatus.status, userProfile]);
+  }, [remainingBudget, budgetStatus, effectiveMarket.status, userProfile]);
 
   useEffect(() => {
     if (!isAuthReady || !userId) {
@@ -1505,7 +1509,7 @@ function App() {
       showStatusMessage('error', 'El mercado está cerrado.');
       return false;
     }
-    if (!isFranchise && marketStatus && marketStatus.status === 'FranchiseMarket') {
+    if (!isFranchise && effectiveMarket.status === 'FranchiseMarket') {
       showStatusMessage('error', 'Solo se permiten fichajes de Jugadores Franquicia en este momento.');
       return false;
     }
@@ -1550,7 +1554,7 @@ function App() {
     // sin lock un instante y la sincronización la borraría.
     showStatusMessage('success', `¡${player.Name} fichado exitosamente!`);
     return true;
-  }, [userId, userProfile, remainingBudget, playerLocks, marketStatus, isMarketOpen, showStatusMessage, draftBlockedIds]);
+  }, [userId, userProfile, remainingBudget, playerLocks, effectiveMarket, isMarketOpen, showStatusMessage, draftBlockedIds]);
 
   // Players being released right now: a second click on the same row neither reopens the dialog nor
   // sends a request the server would reject.
@@ -1775,6 +1779,15 @@ function App() {
     return <PendingApprovalScreen teamName={userProfile?.teamName} onLogout={handleLogout} />;
   }
 
+  // Closed market: managers don't enter the draft (isMarketOpen already lets admins and early access in). A PES
+  // editor role still reaches the editor.
+  if (!isMarketOpen && !(hasPesAccess && activeTab === 'PES')) {
+    return (
+      <MarketClosedScreen marketState={marketState} teamName={userProfile?.teamName} onLogout={handleLogout}
+        onOpenPes={hasPesAccess ? () => navigate('/pes') : null} />
+    );
+  }
+
   return (
     <>
       {/* ── OFFLINE STATUS BANNER ── */}
@@ -1856,7 +1869,7 @@ function App() {
 
             {/* CENTER VIEW - MARKETPLACE MULTIPLEXING */}
             <main data-app-tour="main" className={`flex-1 overflow-x-hidden overflow-y-auto px-4 py-5 sm:px-6 lg:px-8 lg:py-7 flex flex-col bg-canvas ${compareList.length > 0 ? 'pb-32 lg:pb-32' : ''}`} id="main-content" tabIndex={-1}>
-              {!isMarketOpen && <MarketClosedBanner marketStatus={marketStatus} />}
+              {!isMarketOpen && <MarketClosedBanner marketState={marketState} />}
               {/* VISTA RESUMEN / INICIO (SOFASCORE STYLE) */}
               {activeTab === 'Overview' && (
                 <div className="animate-in fade-in">
@@ -1905,7 +1918,7 @@ function App() {
                 budgetPercent={budgetPercent}
                 recommendations={smartRecommendations}
                 showBudgetExhausted={budgetStatus === 'ready' && remainingBudget > 0 && remainingBudget < 1000000 && allPlayers.length > 0 && smartRecommendations.length === 0}
-                isFranchiseMarket={marketStatus.status === 'FranchiseMarket'}
+                isFranchiseMarket={effectiveMarket.status === 'FranchiseMarket'}
                 hasUsedFranchise={Boolean(userProfile?.franchisePlayerUsed)}
                 franchisePlayerName={userProfile?.franchisePlayerId ? playerById.get(String(userProfile.franchisePlayerId))?.Name : null}
                 playerLocks={playerLocks}
@@ -2187,7 +2200,7 @@ function App() {
         onRemoveFromCart={handleRemoveFromCart}
         allPlayers={allPlayers}
         onPlayerSwitch={(p) => setSelectedPlayerId(p.Id)}
-        marketStatus={marketStatus}
+        marketStatus={effectiveMarket}
         isMarketOpen={isMarketOpen}
       />
       </SectionErrorBoundary>

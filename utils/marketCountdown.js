@@ -1,4 +1,4 @@
-// Countdown text for the scheduled market opening (components/MarketClosedBanner.jsx). Pure.
+// Countdown and labels for the market's scheduled windows (MarketClosedBanner, MarketClosedScreen). Pure.
 
 const SECOND = 1000;
 const MINUTE = 60 * SECOND;
@@ -27,4 +27,12 @@ export function formatTimeLeft(msLeft) {
   if (msLeft >= HOUR) return `${Math.floor(msLeft / HOUR)} h`;
   if (msLeft >= MINUTE) return `${Math.floor(msLeft / MINUTE)} min`;
   return 'menos de 1 min';
+}
+
+/** How each market window is named on screen (supabase/functions/_shared/marketTime.js MARKET_WINDOW_MODES). */
+export const MARKET_MODE_LABELS = { open: 'Mercado general', FranchiseMarket: 'Mercado de franquicia' };
+
+/** "sábado 20 de diciembre, 16:00" in the reader's zone. */
+export function formatMarketDate(date) {
+  return date ? date.toLocaleString('es-AR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', hour12: false }) : '';
 }

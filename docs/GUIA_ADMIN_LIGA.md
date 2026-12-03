@@ -322,6 +322,17 @@ fichajes** (solo el admin): buscá el jugador, elegí la foto y tocá **Guardar 
 - Sin foto, la imagen usa la cara del mercado en el aro de la liga.
 - La función `league-media` tiene que estar publicada con este cambio (sección 7) antes de subir la primera foto.
 
+## 11. Abrir y cerrar el mercado con fechas
+
+Administración → General → Control del mercado → **Programado**. Cada fila es un mercado: tipo (**Franquicia** o
+**General**), cuándo **abre** y, si querés, cuándo **cierra**. «Agregar mercado» suma otra fila. Ejemplo:
+franquicia del 20/12 16:00 al 21/12 18:00 y general del 23/12 00:00 al 31/12 23:59. Guardá y listo: abre y cierra solo.
+- Entre un mercado y otro queda cerrado. Dos mercados no se pueden pisar; uno sin cierre tiene que ser el último.
+- Con el mercado cerrado los mánagers no entran al draft: ven «Mercado cerrado» con la próxima fecha y la cuenta
+  regresiva, y entran solos cuando abre. Los admins, el acceso anticipado y los roles del Editor PES (solo `/pes`)
+  entran igual. La web pública y los links de equipos y tácticas siguen abiertos.
+- «Abierto», «Cerrado» y «Mercado de franquicia» siguen sirviendo para cambiarlo a mano, sin fechas.
+
 ## Para las sesiones de código
 
 | Tarea | Dónde |
