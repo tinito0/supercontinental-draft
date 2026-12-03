@@ -32,6 +32,11 @@ export function formatTimeLeft(msLeft) {
 /** How each market window is named on screen (supabase/functions/_shared/marketTime.js MARKET_WINDOW_MODES). */
 export const MARKET_MODE_LABELS = { open: 'Mercado general', FranchiseMarket: 'Mercado de franquicia' };
 
+/** "dom 20 dic, 16:00": short, for the calendar rows. */
+export function formatMarketDateShort(date) {
+  return date ? date.toLocaleString('es-AR', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false }).replace(/\./g, '') : '';
+}
+
 /** "sábado 20 de diciembre, 16:00" in the reader's zone. */
 export function formatMarketDate(date) {
   return date ? date.toLocaleString('es-AR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', hour12: false }) : '';

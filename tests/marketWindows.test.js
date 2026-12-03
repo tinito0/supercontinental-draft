@@ -18,6 +18,7 @@ describe('marketStateAt', () => {
     const state = marketStateAt(config, at('2026-12-03T12:00:00Z'));
     expect(state.status).toBe('closed');
     expect(state.next.mode).toBe('FranchiseMarket');
+    expect(state.upcoming.map(w => w.mode)).toEqual(['FranchiseMarket', 'open']);
     expect(nextMarketChange(state).toISOString()).toBe('2026-12-20T19:00:00.000Z');
   });
 
@@ -31,7 +32,7 @@ describe('marketStateAt', () => {
     expect(marketStateAt(config, at('2026-12-22T12:00:00Z')).status).toBe('closed');
     expect(marketStateAt(config, at('2026-12-21T21:00:00Z')).status).toBe('closed');
     expect(marketStateAt(config, at('2026-12-23T03:00:00Z')).status).toBe('open');
-    expect(marketStateAt(config, at('2027-01-02T00:00:00Z'))).toEqual({ status: 'closed', closesAt: null, next: null });
+    expect(marketStateAt(config, at('2027-01-02T00:00:00Z'))).toEqual({ status: 'closed', closesAt: null, next: null, upcoming: [] });
   });
 
   it('reads the old single openTime as a general market with no end', () => {
