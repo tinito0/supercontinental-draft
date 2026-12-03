@@ -54,6 +54,7 @@ export const LeftSidebar = memo(function LeftSidebar({
   isAdmin,
   isLeagueEditor, // editor de la web pública: entra a Administración solo para esos textos
   hasPesAccess, // rol en el editor PES (Super Admin / Admin del Draft / Kit Manager)
+  pesOnly = false, // mercado cerrado con rol PES: solo el editor (app.jsx)
   isOpen,
   onClose,
   onSuggestionsClick,
@@ -76,11 +77,11 @@ export const LeftSidebar = memo(function LeftSidebar({
     if (isMobile()) onClose?.();
   };
 
-  const groups = [...NAV_GROUPS];
+  const groups = pesOnly ? [] : [...NAV_GROUPS];
   const tools = [
     hasPesAccess && { id: 'PES', label: 'Editor PES', icon: Database, paths: ['/pes'] },
-    isAdmin && { id: 'Admin', label: 'Administración', icon: Crown, paths: ['/admin'] },
-    !isAdmin && isLeagueEditor && { id: 'Admin', label: 'Web pública', icon: Globe, paths: ['/admin'] },
+    !pesOnly && isAdmin && { id: 'Admin', label: 'Administración', icon: Crown, paths: ['/admin'] },
+    !pesOnly && !isAdmin && isLeagueEditor && { id: 'Admin', label: 'Web pública', icon: Globe, paths: ['/admin'] },
   ].filter(Boolean);
   if (tools.length) groups.push({ label: 'Gestión', items: tools });
 
