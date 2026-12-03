@@ -42,17 +42,20 @@ export function marketWindows(config) {
  * The market as it is at `now`: 'open', 'FranchiseMarket' or 'closed' ('loading' passes through), when the current
  * window closes and which one comes next. Shared by the market function and the app, so both switch at the same
  * instant.
- * @returns {{ status: string, closesAt: Date|null, next: { mode: string, start: Date, end: Date|null }|null }}
+ * `upcoming` lists every window still to open, for the closed screen's calendar.
+ * @returns {{ status: string, closesAt: Date|null, next: { mode: string, start: Date, end: Date|null }|null,
+ *   upcoming: { mode: string, start: Date, end: Date|null }[] }}
  */
 export function marketStateAt(config, now = new Date()) {
   const status = config?.status || 'closed';
-  if (status === 'open' || status === 'FranchiseMarket') return { status, closesAt: null, next: null };
-  if (status !== 'scheduled') return { status: status === 'loading' ? 'loading' : 'closed', closesAt: null, next: null };
+  if (status === 'open' || status === 'FranchiseMarket') return { status, closesAt: null, next: null, upcoming: [] };
+  if (status !== 'scheduled') return { status: status === 'loading' ? 'loading' : 'closed', closesAt: null, next: null, upcoming: [] };
   const t = now.getTime();
   const windows = marketWindows(config);
   const active = windows.find(w => w.start.getTime() <= t && (!w.end || t < w.end.getTime()));
-  const next = windows.find(w => w.start.getTime() > t) || null;
-  return active ? { status: active.mode, closesAt: active.end, next } : { status: 'closed', closesAt: null, next };
+  const upcoming = windows.filter(w => w.start.getTime() > t);
+  const next = upcoming[0] || null;
+  return active ? { status: active.mode, closesAt: active.end, next, upcoming } : { status: 'closed', closesAt: null, next, upcoming };
 }
 
 /** The next instant the state changes (a window opens or closes), or null. */
