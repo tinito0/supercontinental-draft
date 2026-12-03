@@ -54,7 +54,6 @@ export function PesTeamWorkspace({ pes, teamId, onTeamChange, section, onSection
   const [sort, setSort] = useState('name');
   const [announce, setAnnounce] = useState('');
   const [mobileList, setMobileList] = useState(teamId == null);
-  const { save, dialog: conflictDialog } = useConflictSave(pes);
   // Master/detail on phones: focus follows the view so keyboard and screen reader users are not left on <body>.
   const focusOnShow = useRef(null);
 
@@ -113,6 +112,8 @@ function TeamDetail({
   pes, teamId, row, headingId, countries, allTeams, rows, leagueIds, section, onSectionChange, setAnnounce, modified, onBack,
 }) {
   const { ws, wsDoc, caps, drafts } = pes;
+  // Saving lives here, beside the save bar that calls it (warns when someone else saved the same fields).
+  const { save, dialog: conflictDialog } = useConflictSave(pes);
   const [replacing, setReplacing] = useState(false);
   const [preview, setPreview] = useState({});
   const [error, setError] = useState(null);
