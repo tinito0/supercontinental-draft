@@ -6,7 +6,7 @@ import { fetchRawPlayers, buildMarketPlayers } from './utils/playerCatalog.js';
 import { sortMarketPlayers } from './utils/marketFilters.js';
 import { LeftSidebar } from './components/LeftSidebar.jsx';
 import { TopHeader } from './components/TopHeader.jsx';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { Navigate, useNavigate, useLocation } from 'react-router-dom';
 import { auth, db, storage, firebaseInitializationError } from './config/firebase.js';
 import { LinkGoogleScreen } from './screens/LinkGoogleScreen.jsx';
 import { MarketClosedBanner } from './components/MarketClosedBanner.jsx';
@@ -1780,13 +1780,14 @@ function App() {
   }
 
   // Closed market: managers don't enter the draft (isMarketOpen already lets admins and early access in). A PES
-  // editor role still reaches the editor.
-  if (!isMarketOpen && !(hasPesAccess && activeTab === 'PES')) {
-    return (
-      <MarketClosedScreen marketState={marketState} teamName={userProfile?.teamName} onLogout={handleLogout}
-        onOpenPes={hasPesAccess ? () => navigate('/pes') : null} />
-    );
+  // editor role (kit manager, draft admin, super admin) sees only the editor: it lands there and the sidebar shows
+  // nothing else (pesOnly).
+  if (!isMarketOpen) {
+    if (hasPesAccess === null) return <LoadingScreen message="Cargando permisos..." />;
+    if (!hasPesAccess) return <MarketClosedScreen marketState={marketState} teamName={userProfile?.teamName} onLogout={handleLogout} />;
+    if (activeTab !== 'PES') return <Navigate to="/pes" replace />;
   }
+  const pesOnly = !isMarketOpen;
 
   return (
     <>
@@ -1828,6 +1829,7 @@ function App() {
           isAdmin={isAdmin}
           isLeagueEditor={isLeagueEditor}
           hasPesAccess={hasPesAccess}
+          pesOnly={pesOnly}
           isOpen={isSidebarOpen}
           onClose={() => setIsSidebarOpen(false)}
           onHelpClick={() => openModalRoute('tutorial')}

@@ -1,14 +1,14 @@
 import React, { memo } from 'react';
-import { ExternalLink, LogOut, Wrench } from 'lucide-react';
+import { ExternalLink, LogOut } from 'lucide-react';
 import { useCountdown } from '../components/MarketClosedBanner.jsx';
 import { formatMarketDateShort, MARKET_MODE_LABELS } from '../utils/marketCountdown.js';
 
 /**
  * With the market closed, managers don't enter the draft: they land here (app.jsx). Admins and early-access clubs
- * pass. Shows the calendar from Administración → General (each market with its opening and closing) and a countdown
+ * pass, and PES editor roles go straight to the editor. Shows the calendar from Administración → General (each market with its opening and closing) and a countdown
  * to the next one; the app opens by itself when it starts. The league site stays public.
  */
-export const MarketClosedScreen = memo(function MarketClosedScreen({ marketState, teamName, onLogout, onOpenPes }) {
+export const MarketClosedScreen = memo(function MarketClosedScreen({ marketState, teamName, onLogout }) {
   const upcoming = marketState?.upcoming || [];
   const next = upcoming[0] || null;
   const countdown = useCountdown(next?.start);
@@ -54,9 +54,6 @@ export const MarketClosedScreen = memo(function MarketClosedScreen({ marketState
 
         <div className="mt-6 flex flex-col gap-2">
           <a href="/" className="btn btn-secondary min-h-11"><ExternalLink className="h-4 w-4" aria-hidden="true" />Ver la web de la liga</a>
-          {onOpenPes && (
-            <button type="button" onClick={onOpenPes} className="btn btn-ghost min-h-11"><Wrench className="h-4 w-4" aria-hidden="true" />Editor PES</button>
-          )}
           <button type="button" onClick={onLogout} className="btn btn-ghost min-h-11"><LogOut className="h-4 w-4" aria-hidden="true" />Cerrar sesión</button>
         </div>
       </div>
