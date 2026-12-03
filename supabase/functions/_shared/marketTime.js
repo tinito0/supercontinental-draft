@@ -18,3 +18,45 @@ export function parseOpenTime(value) {
   const date = new Date(HAS_ZONE.test(text) ? text : `${text.length === 16 ? `${text}:00` : text}${LEAGUE_UTC_OFFSET}`);
   return Number.isNaN(date.getTime()) ? null : date;
 }
+
+// ── Market windows ──────────────────────────────────────────────────────────────────────────────────────────────
+// config/market with status 'scheduled' carries `windows`: [{ mode: 'open'|'FranchiseMarket', start, end }], ISO
+// instants written by Administración → General; `end` null means it stays open. Between windows the market is
+// closed. Older documents had a single `openTime` (a general market with no end): read as one window.
+
+export const MARKET_WINDOW_MODES = ['open', 'FranchiseMarket'];
+
+/** The valid windows of a scheduled market, sorted by start. Invalid ones (no start, end before start) are dropped. */
+export function marketWindows(config) {
+  if (config?.status !== 'scheduled') return [];
+  const raw = Array.isArray(config.windows) && config.windows.length
+    ? config.windows
+    : config.openTime ? [{ mode: 'open', start: config.openTime, end: null }] : [];
+  return raw
+    .map(w => ({ mode: MARKET_WINDOW_MODES.includes(w?.mode) ? w.mode : 'open', start: parseOpenTime(w?.start), end: parseOpenTime(w?.end) }))
+    .filter(w => w.start && (!w.end || w.end > w.start))
+    .sort((a, b) => a.start - b.start);
+}
+
+/**
+ * The market as it is at `now`: 'open', 'FranchiseMarket' or 'closed' ('loading' passes through), when the current
+ * window closes and which one comes next. Shared by the market function and the app, so both switch at the same
+ * instant.
+ * @returns {{ status: string, closesAt: Date|null, next: { mode: string, start: Date, end: Date|null }|null }}
+ */
+export function marketStateAt(config, now = new Date()) {
+  const status = config?.status || 'closed';
+  if (status === 'open' || status === 'FranchiseMarket') return { status, closesAt: null, next: null };
+  if (status !== 'scheduled') return { status: status === 'loading' ? 'loading' : 'closed', closesAt: null, next: null };
+  const t = now.getTime();
+  const windows = marketWindows(config);
+  const active = windows.find(w => w.start.getTime() <= t && (!w.end || t < w.end.getTime()));
+  const next = windows.find(w => w.start.getTime() > t) || null;
+  return active ? { status: active.mode, closesAt: active.end, next } : { status: 'closed', closesAt: null, next };
+}
+
+/** The next instant the state changes (a window opens or closes), or null. */
+export function nextMarketChange(state) {
+  const times = [state?.closesAt, state?.next?.start].filter(Boolean).map(d => d.getTime());
+  return times.length ? new Date(Math.min(...times)) : null;
+}

@@ -47,7 +47,7 @@ There is no linter or type checker; plain JS/JSX, ES modules. Env vars: copy `.e
 | --- | --- | --- |
 | Entry | `main.jsx` → `app.jsx` | `BrowserRouter` + `ErrorBoundary`; Chart.js registered lazily |
 | App shell | `app.jsx` (~2,900 lines) | routing, Firestore subscriptions, market logic, modal wiring. Widest blast radius in the repo |
-| Screens | `screens/` | Landing, Login, LinkGoogle, TeamScreen, FormationViewScreen, PesWorkspaceScreen. A closed market is read-only (`MarketClosedBanner`), not a screen |
+| Screens | `screens/` | Landing, Login, LinkGoogle, TeamScreen, FormationViewScreen, PesWorkspaceScreen. A closed market keeps managers out of the draft (`screens/MarketClosedScreen.jsx`; admins, early access and PES roles in `/pes` pass); scheduled windows (franchise/general, open and close) live in `config/market.windows`, read by `marketStateAt` in `supabase/functions/_shared/marketTime.js` |
 | Components | `components/` | feature modals at top level; `ui/` primitives; `admin/`, `tournament/`, `formation/`, `pes/` |
 | Hooks | `hooks/` | `useAuth`, `useFirebaseData` (listeners), `useBudget`, `useSquadSync`, `usePresence`, `usePesWorkspace`, … |
 | Services | `services/`, `config/` | `firebase.js` (Auth, Firestore with persistent multi-tab cache, Storage), `supabase.js` |

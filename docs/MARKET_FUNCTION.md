@@ -82,10 +82,11 @@ Qué hace el servidor y qué sigue en el navegador:
 - **Aprobación de equipos:** una cuenta nueva crea su equipo con `approved: false` y no ficha, no oferta ni
   escribe en el chat hasta que el admin la aprueba (Admin → Equipos → Aprobar). Los equipos anteriores no tienen
   el campo y cuentan como aprobados (`_shared/membership.js`, mismas reglas en `firestore.rules`).
-- **Mercado cerrado:** la app sigue usable (tácticas, torneo, chat); fichar, ofertar, aceptar y liberar esperan a
-  que abra (`MarketClosedBanner`, mismas reglas que el servidor).
-- **Hora de apertura programada:** `config/market.openTime` es un instante ISO; los valores viejos sin zona se
-  leen como hora argentina (`_shared/marketTime.js`), igual en la app y en el servidor.
+- **Mercado cerrado:** los mánagers no entran al draft (`screens/MarketClosedScreen.jsx`); admins, acceso
+  anticipado y roles PES en `/pes` sí. El servidor rechaza igual fichar, ofertar, aceptar y liberar.
+- **Mercado programado:** `config/market.windows` = `[{ mode: 'open'|'FranchiseMarket', start, end }]`, instantes
+  ISO; `marketStateAt` (`_shared/marketTime.js`) da el estado en cada instante, igual en la app y en el servidor.
+  Un `openTime` viejo (sin `windows`) se lee como un mercado general sin cierre; sin zona, en hora argentina.
 
 ## Puesta en marcha (una vez)
 

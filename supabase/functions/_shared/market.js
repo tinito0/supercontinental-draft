@@ -7,7 +7,7 @@ import { ADMIN_USER_IDS, MAX_TRANSFER_MULTIPLIER, TRANSFER_FEE_RATE } from './ma
 import { transferSplit } from './transferFee.js';
 import { isFranchiseEligible, FRANCHISE_RULE_TEXT } from './franchise.js';
 import { toUnits, spentOnLocks, committedInOffers } from './budget.js';
-import { parseOpenTime } from './marketTime.js';
+import { marketStateAt } from './marketTime.js';
 import { isOfferExpired } from './offerExpiry.js';
 import { isTeamApproved, PENDING_APPROVAL_MESSAGE } from './membership.js';
 import { isYouthDraftEligible, isYouthDraftLock, youthDraftPath, youthDraftPoolIds, YOUTH_DRAFT_RULE_TEXT } from './youthDraft.js';
@@ -61,10 +61,8 @@ const offerAmount = offer => (offer.status === 'countered' ? offer.counterAmount
 /** Whether the market is open for this team. The app (app.jsx) imports this same function. */
 export function isMarketOpen(marketStatus, team, isAdmin, now = new Date()) {
   if (isAdmin || team?.inWhitelist) return true;
-  const status = marketStatus?.status || 'closed';
-  if (status === 'open' || status === 'FranchiseMarket') return true;
-  const openTime = status === 'scheduled' ? parseOpenTime(marketStatus.openTime) : null;
-  return Boolean(openTime) && now > openTime;
+  const { status } = marketStateAt(marketStatus, now);
+  return status === 'open' || status === 'FranchiseMarket';
 }
 
 /** Money already spent (locks not franchise) or committed in pending offers by a team (budget.js). */
@@ -100,7 +98,7 @@ export async function signPlayer({ tx, appId, catalog, user, playerId, isFranchi
   if (!isMarketOpen(marketStatus, team.data, user.isAdmin, now)) {
     throw new MarketError('El mercado está cerrado.', 403);
   }
-  if (!isFranchise && marketStatus.status === 'FranchiseMarket') {
+  if (!isFranchise && marketStateAt(marketStatus, now).status === 'FranchiseMarket') {
     throw new MarketError('Solo se permiten fichajes de Jugadores Franquicia en este momento.', 403);
   }
   // Picked or not, a prospect of the published pool only joins a club through the youth draft.

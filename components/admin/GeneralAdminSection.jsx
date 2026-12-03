@@ -1,11 +1,10 @@
 import React, { useState, useEffect, memo } from 'react';
-import { Settings, Save, AlertTriangle, RefreshCw, Loader2 } from 'lucide-react';
+import { Settings, Save, AlertTriangle, RefreshCw, Loader2, Plus, Trash2 } from 'lucide-react';
 import { onSnapshot, setDoc, getDoc, getDocs, query, collection, doc } from 'firebase/firestore';
 import { APP_ID } from '../../utils/constants.js';
 import { profileResetData, teamResetData, canResetSeason, youthDraftResetData } from '../../utils/seasonReset.js';
 import { commitBatchOperations } from './commitBatchOperations.js';
-import { toLocalDateTimeInput } from '../../utils/helpers.js';
-import { parseOpenTime } from '../../supabase/functions/_shared/marketTime.js';
+import { blankWindow, formToWindows, validateWindows, windowsToForm } from '../../utils/marketWindowsForm.js';
 import { youthDraftPath } from '../../supabase/functions/_shared/youthDraft.js';
 import { BaseModal } from '../ui/BaseModal.jsx';
 
@@ -19,28 +18,28 @@ export const GeneralAdminSection = memo(function GeneralAdminSection({
   const [marketStatus, setMarketStatus] = useState({ status: 'loading', openTime: null });
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
-  const [openTimeError, setOpenTimeError] = useState('');
+  const [windowsError, setWindowsError] = useState('');
   const [isSaving, setIsSaving] = useState(false);
   const [localStatus, setLocalStatus] = useState('loading');
-  const [localOpenTime, setLocalOpenTime] = useState('');
+  // Programado: franchise and general windows, each with its opening and (optional) closing.
+  const [localWindows, setLocalWindows] = useState([]);
   const [isResetModalOpen, setIsResetModalOpen] = useState(false);
   const [resetConfirmInput, setResetConfirmInput] = useState('');
   const [resetProgress, setResetProgress] = useState({ active: false, current: 0, total: 0, stage: '' });
 
   useEffect(() => {
     const unsubscribe = onSnapshot(getMarketStatusDocRef(), (doc) => {
-      // openTime se guarda como instante ISO (toISOString) para que el servidor, que corre en UTC, abra a la
-      // misma hora que la app. El campo muestra ese instante en la hora local del admin.
+      // Las fechas se guardan como instantes ISO para que el servidor, que corre en UTC, abra y cierre a la misma
+      // hora que la app. Los campos las muestran en la hora local del admin.
       if (doc.exists()) {
         const data = doc.data();
         setMarketStatus(data);
         setLocalStatus(data.status);
-        const savedOpenTime = data.status === 'scheduled' ? parseOpenTime(data.openTime) : null;
-        setLocalOpenTime(toLocalDateTimeInput(savedOpenTime || new Date()));
+        setLocalWindows(windowsToForm(data));
       } else {
         setMarketStatus({ status: 'closed', openTime: null });
         setLocalStatus('closed');
-        setLocalOpenTime(toLocalDateTimeInput(new Date()));
+        setLocalWindows([]);
       }
       setLoadError('');
       setIsLoading(false);
@@ -54,17 +53,19 @@ export const GeneralAdminSection = memo(function GeneralAdminSection({
   }, [getMarketStatusDocRef]);
 
   const handleSaveStatus = async () => {
-    if (localStatus === 'scheduled' && (!localOpenTime || Number.isNaN(new Date(localOpenTime).getTime()))) {
-      setOpenTimeError('Elegí la fecha y hora de apertura.');
+    const problem = localStatus === 'scheduled' ? validateWindows(localWindows) : '';
+    if (problem) {
+      setWindowsError(problem);
       return;
     }
-    setOpenTimeError('');
+    setWindowsError('');
     setIsSaving(true);
     showStatusMessage('loading', 'Actualizando el estado del mercado...');
     try {
       await setDoc(getMarketStatusDocRef(), {
         status: localStatus,
-        openTime: localStatus === 'scheduled' ? new Date(localOpenTime).toISOString() : null,
+        windows: localStatus === 'scheduled' ? formToWindows(localWindows) : [],
+        openTime: null,
       });
       showStatusMessage('success', 'Estado actualizado.');
     } catch (e) {
@@ -206,8 +207,8 @@ export const GeneralAdminSection = memo(function GeneralAdminSection({
               />
               <span className="text-sm font-medium">
                 {status === 'open' && <>Abierto <span className="block text-xs font-normal text-ink-3">Todos fichan, ofertan y liberan.</span></>}
-                {status === 'closed' && <>Cerrado <span className="block text-xs font-normal text-ink-3">Solo lectura; el acceso anticipado sigue pudiendo usarlo.</span></>}
-                {status === 'scheduled' && <>Programado <span className="block text-xs font-normal text-ink-3">Abre solo en la fecha y hora de abajo.</span></>}
+                {status === 'closed' && <>Cerrado <span className="block text-xs font-normal text-ink-3">Los mánagers no entran al draft; el acceso anticipado y los admins sí.</span></>}
+                {status === 'scheduled' && <>Programado <span className="block text-xs font-normal text-ink-3">Abre y cierra solo en las fechas de abajo (franquicia y general).</span></>}
                 {status === 'FranchiseMarket' && <>Mercado de franquicia <span className="block text-xs font-normal text-ink-3">Solo se fichan jugadores franquicia.</span></>}
               </span>
             </label>
@@ -215,18 +216,11 @@ export const GeneralAdminSection = memo(function GeneralAdminSection({
         </div>
 
         {localStatus === 'scheduled' && (
-          <div className="mt-4 pl-2 animate-in fade-in slide-in-from-top-2">
-            <label htmlFor="market-open-time" className="text-xs text-ink-3 block mb-1 font-bold">Fecha de Apertura (hora local)</label>
-            <input
-              id="market-open-time"
-              type="datetime-local"
-              value={localOpenTime}
-              aria-invalid={openTimeError ? true : undefined}
-              onChange={(e) => { setLocalOpenTime(e.target.value); setOpenTimeError(''); }}
-              className="input sm:w-auto"
-            />
-            {openTimeError && <p className="field-error" role="alert">{openTimeError}</p>}
-          </div>
+          <MarketWindowsEditor
+            windows={localWindows}
+            error={windowsError}
+            onChange={(next) => { setLocalWindows(next); setWindowsError(''); }}
+          />
         )}
 
         <div className="mt-6 pt-4 border-t border-line/[0.08] flex justify-end">
@@ -359,5 +353,47 @@ export const GeneralAdminSection = memo(function GeneralAdminSection({
     </div>
   );
 });
+
+/** Programado: one row per market (franchise or general) with its opening and optional closing, in local time. */
+export function MarketWindowsEditor({ windows, error, onChange }) {
+  const update = (key, patch) => onChange(windows.map(w => (w.key === key ? { ...w, ...patch } : w)));
+  return (
+    <div className="mt-4 space-y-3 animate-in fade-in slide-in-from-top-2">
+      <p className="text-xs text-ink-3">Horas en tu zona. Entre un mercado y otro, el mercado queda cerrado. Sin cierre, queda abierto hasta que lo cambies.</p>
+      {windows.map((w, index) => (
+        <fieldset key={w.key} className="rounded-xl border border-line/[0.12] p-3">
+          <legend className="sr-only">Mercado {index + 1}</legend>
+          <div className="grid gap-3 sm:grid-cols-[minmax(0,12rem)_1fr_1fr_auto] sm:items-end">
+            <div>
+              <label htmlFor={`mw-mode-${w.key}`} className="mb-1 block text-xs font-bold text-ink-3">Tipo</label>
+              <select id={`mw-mode-${w.key}`} className="input" value={w.mode} onChange={e => update(w.key, { mode: e.target.value })}>
+                <option value="FranchiseMarket">Franquicia</option>
+                <option value="open">General</option>
+              </select>
+            </div>
+            <div>
+              <label htmlFor={`mw-start-${w.key}`} className="mb-1 block text-xs font-bold text-ink-3">Abre</label>
+              <input id={`mw-start-${w.key}`} type="datetime-local" className="input" value={w.start}
+                aria-invalid={error ? true : undefined} onChange={e => update(w.key, { start: e.target.value })} />
+            </div>
+            <div>
+              <label htmlFor={`mw-end-${w.key}`} className="mb-1 block text-xs font-bold text-ink-3">Cierra (opcional)</label>
+              <input id={`mw-end-${w.key}`} type="datetime-local" className="input" value={w.end}
+                aria-invalid={error ? true : undefined} onChange={e => update(w.key, { end: e.target.value })} />
+            </div>
+            <button type="button" className="btn btn-ghost min-h-11 text-danger-soft" onClick={() => onChange(windows.filter(x => x.key !== w.key))}
+              aria-label={`Quitar el mercado ${index + 1}`}>
+              <Trash2 className="h-4 w-4" aria-hidden="true" /><span className="sm:sr-only">Quitar</span>
+            </button>
+          </div>
+        </fieldset>
+      ))}
+      <button type="button" className="btn btn-secondary min-h-11" onClick={() => onChange([...windows, blankWindow(windows.length ? 'open' : 'FranchiseMarket')])}>
+        <Plus className="h-4 w-4" aria-hidden="true" />Agregar mercado
+      </button>
+      {error && <p className="field-error" role="alert">{error}</p>}
+    </div>
+  );
+}
 
 export default GeneralAdminSection;
