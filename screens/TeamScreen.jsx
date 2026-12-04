@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
-import { collection, doc, getDoc, getDocs, limit, orderBy, query } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocs, query, where } from 'firebase/firestore';
 import { db } from '../config/firebase.js';
 import { Pitch } from '../components/Pitch.jsx';
 import { FORMATIONS, DEFAULT_LOGO, APP_ID } from '../utils/constants.js';
@@ -115,10 +115,16 @@ export default function TeamScreen({ isLeagueSite = false, afterHeader = null, h
 
         // Cargar historial de transferencias
         try {
-          const transfersSnap = await getDocs(query(collection(db, `artifacts/${APP_ID}/public/data/transfers`), orderBy('timestamp', 'desc'), limit(100)));
+          // Only this club's moves (as buyer or seller), not the last 100 of the league: every read counts on Spark.
+          const transfersCol = collection(db, `artifacts/${APP_ID}/public/data/transfers`);
+          const [bought, sold] = await Promise.all([
+            getDocs(query(transfersCol, where('teamId', '==', userId))),
+            getDocs(query(transfersCol, where('fromTeamId', '==', userId))),
+          ]);
+          const time = transfer => transfer.timestamp?.toMillis?.() ?? 0;
           if (isMounted) {
-            setTransferHistory(transfersSnap.docs.map(transferDoc => transferDoc.data())
-              .filter(transfer => transfer.teamId === userId || transfer.fromTeamId === userId)
+            setTransferHistory([...bought.docs, ...sold.docs].map(transferDoc => transferDoc.data())
+              .sort((a, b) => time(b) - time(a))
               .slice(0, 6));
           }
         } catch (transfersErr) {
@@ -176,13 +182,11 @@ export default function TeamScreen({ isLeagueSite = false, afterHeader = null, h
         let lockedPlayerIds = [];
         const teamLocks = [];
         try {
-          const locksSnap = await getDocs(collection(db, `artifacts/${APP_ID}/public/data/player_locks`));
+          // This club's locks only (~25), not the whole league's (~400).
+          const locksSnap = await getDocs(query(collection(db, `artifacts/${APP_ID}/public/data/player_locks`), where('lockedBy', '==', userId)));
           locksSnap.forEach(docSnap => {
-            const lock = docSnap.data();
-            if (lock?.lockedBy === userId) {
-              lockedPlayerIds.push(String(docSnap.id));
-              teamLocks.push({ id: docSnap.id, ...lock });
-            }
+            lockedPlayerIds.push(String(docSnap.id));
+            teamLocks.push({ id: docSnap.id, ...docSnap.data() });
           });
           if (isMounted) setFranchiseIds(franchiseIdsOf(teamLocks));
         } catch (locksErr) {

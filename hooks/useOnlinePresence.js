@@ -12,7 +12,9 @@ import { APP_ID } from '../utils/constants.js';
 
 export const FIVE_MINUTES_MS = 5 * 60 * 1000;
 export const TEN_MINUTES_MS = 10 * 60 * 1000;
-export const HEARTBEAT_INTERVAL_MS = 2 * 60 * 1000; // Refrescar heartbeat cada 2 minutos
+// Every heartbeat is a write and, for each manager watching the counter, a read: 4 minutes keeps a manager inside
+// the 5-minute "online" window with half the traffic of the old 2 minutes.
+export const HEARTBEAT_INTERVAL_MS = 4 * 60 * 1000;
 
 /**
  * Extrae milisegundos desde cualquier formato de timestamp compatible
@@ -105,10 +107,18 @@ export function useOnlinePresence(options, legacyTeamName) {
       });
     };
 
-    markOnline();
-
-    // Heartbeat periódico para mantener lastSeen actualizado
-    const heartbeatTimer = setInterval(markOnline, HEARTBEAT_INTERVAL_MS);
+    // Heartbeats only while the tab is visible: a draft left open in the background no longer writes (and makes
+    // every other manager read) all day. Coming back marks it online again.
+    let heartbeatTimer = null;
+    const startHeartbeat = () => {
+      if (heartbeatTimer) return;
+      markOnline();
+      heartbeatTimer = setInterval(markOnline, HEARTBEAT_INTERVAL_MS);
+    };
+    const stopHeartbeat = () => { clearInterval(heartbeatTimer); heartbeatTimer = null; };
+    const handleVisibility = () => { if (document.visibilityState === 'visible') startHeartbeat(); else stopHeartbeat(); };
+    if (typeof document === 'undefined' || document.visibilityState !== 'hidden') startHeartbeat();
+    document.addEventListener?.('visibilitychange', handleVisibility);
 
     // Al desmontar o cerrar pestaña (beforeunload/pagehide): actualizar online: false
     const markOffline = () => {
@@ -134,7 +144,8 @@ export function useOnlinePresence(options, legacyTeamName) {
     window.addEventListener('pagehide', handleBeforeUnload);
 
     return () => {
-      clearInterval(heartbeatTimer);
+      stopHeartbeat();
+      document.removeEventListener?.('visibilitychange', handleVisibility);
       window.removeEventListener('beforeunload', handleBeforeUnload);
       window.removeEventListener('pagehide', handleBeforeUnload);
       markOffline();
