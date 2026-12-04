@@ -149,6 +149,11 @@ per browser). Never store binaries in Firestore or localStorage.
   league's channels (from its Linktree, `leagueLinks.js`). `tests/landingSampleData.test.js` fails when the samples
   drift from `public/jugadores.json` or `utils/pesExport.js`; update `sampleData.js` after regenerating the market.
 - `scripts/Untitled-1.py` is an unrelated personal script, not part of the app.
+- Firestore is on the Spark plan (50k reads/day; ran out in Dec 2026). Don't listen to whole growing collections on
+  every visit: the PES editor keeps saved ops in IndexedDB (`pes/opsCache.js`) and the league site keeps
+  `match_lines`/`live_matches` (`utils/matchLinesCache.js`, `hooks/useLeagueData.js`), both reading only documents
+  newer than their last read (`createdAt`/`discardedAt`, `updatedAt`). A new writer of those collections must set
+  those server times.
 - A knowledge graph lives in `graphify-out/`. Query it before broad searches (`graphify query "<q>"`) and run
   `graphify update .` after code changes. It misses string-path Firestore coupling, `.sql`, rules and CSS.
 

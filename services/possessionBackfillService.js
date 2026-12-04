@@ -1,4 +1,4 @@
-import { collection, doc, getDoc, getDocs, updateDoc } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocs, updateDoc, serverTimestamp } from 'firebase/firestore';
 import { db } from '../config/firebase.js';
 import { APP_ID } from '../utils/constants.js';
 import { needsPossession, possessionPatch } from '../utils/possessionBackfill.js';
@@ -23,7 +23,8 @@ export async function backfillPossession(onProgress) {
     const patch = possessionPatch(live.exists() ? live.data() : null, linesDoc.data());
     if (!patch) result.skipped += 1;
     else {
-      await updateDoc(linesDoc.ref, patch);
+      // updatedAt: the league site's local copy (utils/matchLinesCache.js) only fetches documents changed since its last read.
+      await updateDoc(linesDoc.ref, { ...patch, updatedAt: serverTimestamp() });
       if (patch['home.possession'] == null) result.withoutData += 1;
       else result.updated += 1;
     }

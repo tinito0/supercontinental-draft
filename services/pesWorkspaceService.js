@@ -3,8 +3,10 @@
 // still cannot persist an unauthorized operation.
 import {
   collection, doc, getDoc, getDocs, setDoc, deleteDoc, updateDoc, addDoc, onSnapshot,
-  query, orderBy, writeBatch, serverTimestamp,
+  query, orderBy, where, writeBatch, serverTimestamp, Timestamp,
 } from 'firebase/firestore';
+import { applyOpDocs, emptyOpsCache, needsFullLoad, syncSince } from '../pes/opsCache.js';
+import { clearOpsCache, getOpsCache, putOpsCache } from '../pes/storage/localStore.js';
 import { orderSavedOps } from '../pes/conflicts.js';
 import { db } from '../config/firebase.js';
 import { APP_ID } from '../utils/constants.js';
@@ -82,6 +84,7 @@ export async function deleteWorkspace(id) {
     }
   }
   await deleteDoc(wsDoc(id));
+  await clearOpsCache(id).catch(() => {});
 }
 
 export function subscribeWorkspace(id, cb, onError) {
@@ -93,18 +96,67 @@ export function subscribeWorkspace(id, cb, onError) {
 const toJson = v => (v === undefined ? undefined : JSON.stringify(v));
 const fromJson = (json, fallback) => (typeof json === 'string' ? JSON.parse(json) : fallback);
 
+/** A stored op (plain values, times in ms, as the local cache keeps it) → the op the engine replays. */
 function decodeOp(id, d) {
   const { valueJson, beforeJson, afterJson, ...rest } = d;
+  return { id, ...rest, value: fromJson(valueJson, d.value), before: fromJson(beforeJson, d.before), after: fromJson(afterJson, d.after) };
+}
+
+/** A Firestore op document → plain values for the local cache (IndexedDB can't keep Timestamps as such). */
+function plainOp(snap) {
+  // A save still on its way has no server time yet: 'estimate' gives it the local one until the server answers.
+  const { createdAt, discardedAt, ...data } = snap.data({ serverTimestamps: 'estimate' });
   return {
-    id, ...rest, value: fromJson(valueJson, d.value), before: fromJson(beforeJson, d.before), after: fromJson(afterJson, d.after),
-    createdAtMs: d.createdAt?.toMillis?.(),
+    id: snap.id,
+    pending: snap.metadata.hasPendingWrites,
+    data: { ...data, createdAtMs: createdAt?.toMillis?.(), ...(discardedAt ? { discardedAtMs: discardedAt.toMillis?.() } : {}) },
   };
 }
 
-/** Saved operations in server order (commit time, then position in the save): see orderSavedOps. */
+/**
+ * Saved operations in server order (commit time, then position in the save): see orderSavedOps. Reads the whole
+ * history only the first time (or every two weeks, pes/opsCache.js); afterwards the ones kept in this browser are
+ * shown at once and Firestore sends only ops created or discarded since the last visit.
+ */
 export function subscribeOps(id, cb, onError) {
-  // A save still on its way has no server time yet: 'estimate' gives it the local one until the server answers.
-  return onSnapshot(query(opsCol(id), orderBy('seq')), s => cb(orderSavedOps(s.docs.map(d => decodeOp(d.id, d.data({ serverTimestamps: 'estimate' }))))), onError);
+  let cache = null;
+  let stopped = false;
+  let saveTimer = null;
+  const unsubs = [];
+  const emit = () => cb(orderSavedOps(Object.entries(cache.ops).map(([opId, d]) => decodeOp(opId, d))));
+  const persist = () => {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => putOpsCache(id, cache).catch(() => {}), 1000);
+  };
+  const take = snap => {
+    if (stopped) return;
+    cache = applyOpDocs(cache, snap.docChanges().filter(c => c.type !== 'removed').map(c => plainOp(c.doc)));
+    emit();
+    persist();
+  };
+
+  (async () => {
+    const stored = await getOpsCache(id).catch(() => null);
+    if (stopped) return;
+    if (needsFullLoad(stored)) {
+      const snap = await getDocs(query(opsCol(id), orderBy('seq')));
+      if (stopped) return;
+      cache = applyOpDocs(emptyOpsCache(), snap.docs.map(plainOp));
+      putOpsCache(id, cache).catch(() => {});
+    } else {
+      cache = stored;
+    }
+    emit();
+    const since = Timestamp.fromMillis(syncSince(cache));
+    unsubs.push(onSnapshot(query(opsCol(id), where('createdAt', '>', since)), take, onError));
+    unsubs.push(onSnapshot(query(opsCol(id), where('discardedAt', '>', since)), take, onError));
+  })().catch(error => { if (!stopped) onError?.(error); });
+
+  return () => {
+    stopped = true;
+    unsubs.forEach(stop => stop());
+    if (cache) { clearTimeout(saveTimer); putOpsCache(id, cache).catch(() => {}); }
+  };
 }
 
 /**

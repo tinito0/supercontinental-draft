@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { collection, doc, limit, onSnapshot, orderBy, query, where } from 'firebase/firestore';
+import { collection, doc, getDocs, limit, onSnapshot, orderBy, query, Timestamp, where } from 'firebase/firestore';
 import { db } from '../config/firebaseCore.js';
 import { APP_ID } from '../utils/constants.js';
 import { isTeamApproved } from '../supabase/functions/_shared/membership.js';
@@ -9,6 +9,8 @@ import { franchiseByTeam, franchiseIdsOf } from '../utils/franchisePlayers.js';
 import { OFFLINE_MESSAGE } from '../utils/leagueDataErrors.js';
 import { retryDelay } from '../utils/retryDelay.js';
 import { STAR_SIGNING_MIN_PRICE, starSignings } from '../utils/starSignings.js';
+import { applyLinesDocs, emptyLinesCache, linesList, linesNeedFullLoad, linesSyncSince } from '../utils/matchLinesCache.js';
+import { getCached, putCached } from '../services/leagueCacheStore.js';
 // The market catalog (id → price, age, OVR, name, position): ~0.4 MB gzipped against 2.3 MB for the full one.
 import marketCatalogUrl from '../supabase/functions/_shared/catalog.json?url';
 
@@ -161,18 +163,9 @@ export const SEASON_MATCH_LIMIT = 300;
  * @returns {{ matches: Array<object>, loading: boolean, error: string }} matches ya pasados por parseMatchDoc
  */
 export function useLiveMatches(max = MATCH_LIST_LIMIT) {
-  const [state, setState] = useState({ matches: [], loading: true, error: '' });
-
-  useEffect(() => onSnapshot(
-    query(collection(db, LIVE_MATCHES), orderBy('startedAt', 'desc'), limit(max)),
-    (snap) => setState({ matches: snap.docs.map(d => parseMatchDoc(d.data())).filter(Boolean), loading: false, error: '' }),
-    (err) => {
-      console.error('[useLiveMatches]', err);
-      setState(prev => ({ ...prev, loading: false, error: 'No se pudieron cargar los partidos.' }));
-    },
-  ), [max]);
-
-  return state;
+  const { docs, loading, error } = useSyncedLiveMatches();
+  const matches = useMemo(() => docs.slice(0, max).map(parseMatchDoc).filter(Boolean), [docs, max]);
+  return { matches, loading, error };
 }
 
 /**
@@ -287,21 +280,85 @@ export function useClubProfiles() {
   return state;
 }
 
+// ── Match collections kept in this browser (utils/matchLinesCache.js) ─────────────────────────────────────────
+// match_lines and live_matches: one sync per page however many views use it, the stored documents at once, then
+// only those with updatedAt after the last read. Server times become Dates (IndexedDB keeps those; parseMatchDoc
+// reads both).
+const plainMatchDoc = snap => {
+  const data = Object.fromEntries(Object.entries(snap.data()).map(([k, v]) => [k, typeof v?.toDate === 'function' ? v.toDate() : v]));
+  return { id: snap.id, data, updatedAtMs: data.updatedAt instanceof Date ? data.updatedAt.getTime() : 0 };
+};
+
+function syncedMatchCollection(cacheKey, path, errorMessage) {
+  const store = { state: { docs: [], loading: true, error: '' }, listeners: new Set(), stop: null, users: 0 };
+  const set = (next) => { store.state = next; store.listeners.forEach(fn => fn(next)); };
+
+  function start() {
+    let cache = null;
+    let stopped = false;
+    let unsubscribe = null;
+    let saveTimer = null;
+    const col = collection(db, path);
+    const publish = () => set({ docs: linesList(cache, SEASON_MATCH_LIMIT), loading: false, error: '' });
+    const fail = (err) => {
+      console.error(`[${cacheKey}]`, err);
+      set({ ...store.state, loading: false, error: cache ? '' : errorMessage });
+    };
+    (async () => {
+      const stored = await getCached(cacheKey);
+      if (stopped) return;
+      if (linesNeedFullLoad(stored)) {
+        const snap = await getDocs(query(col, orderBy('startedAt', 'desc'), limit(SEASON_MATCH_LIMIT)));
+        if (stopped) return;
+        cache = applyLinesDocs(emptyLinesCache(), snap.docs.map(plainMatchDoc));
+        putCached(cacheKey, cache);
+      } else {
+        cache = stored;
+      }
+      publish();
+      unsubscribe = onSnapshot(query(col, where('updatedAt', '>', Timestamp.fromMillis(linesSyncSince(cache)))), (snap) => {
+        const changed = snap.docChanges().filter(c => c.type !== 'removed');
+        if (stopped || !changed.length) return;
+        cache = applyLinesDocs(cache, changed.map(c => plainMatchDoc(c.doc)));
+        publish();
+        clearTimeout(saveTimer);
+        saveTimer = setTimeout(() => putCached(cacheKey, cache), 1000);
+      }, fail);
+    })().catch(fail);
+    return () => {
+      stopped = true;
+      unsubscribe?.();
+      if (saveTimer) { clearTimeout(saveTimer); putCached(cacheKey, cache); }
+    };
+  }
+
+  return function useSyncedDocs() {
+    const [state, setState] = useState(store.state);
+    useEffect(() => {
+      store.listeners.add(setState);
+      setState(store.state);
+      store.users += 1;
+      if (store.users === 1) store.stop = start();
+      return () => {
+        store.listeners.delete(setState);
+        store.users -= 1;
+        if (store.users === 0) { store.stop?.(); store.stop = null; }
+      };
+    }, []);
+    return state;
+  };
+}
+
+const useSyncedMatchLines = syncedMatchCollection('match_lines', `${PUBLIC_DATA}/match_lines`, 'No se pudieron cargar las estadísticas.');
+const useSyncedLiveMatches = syncedMatchCollection('live_matches', LIVE_MATCHES, 'No se pudieron cargar los partidos.');
+
 /**
  * Líneas por jugador de cada partido (match_lines, las escribe match-feed): lo que suman las estadísticas de temporada.
+ * Una sola lectura por página aunque varias vistas lo usen, y solo de lo nuevo desde la última visita.
  * @returns {{ docs: Array<object>, loading: boolean, error: string }}
  */
 export function useMatchLines() {
-  const [state, setState] = useState({ docs: [], loading: true, error: '' });
-  useEffect(() => onSnapshot(
-    query(collection(db, `${PUBLIC_DATA}/match_lines`), orderBy('startedAt', 'desc'), limit(SEASON_MATCH_LIMIT)),
-    (snap) => setState({ docs: snap.docs.map(d => d.data()), loading: false, error: '' }),
-    (err) => {
-      console.error('[useMatchLines]', err);
-      setState(prev => ({ ...prev, loading: false, error: 'No se pudieron cargar las estadísticas.' }));
-    },
-  ), []);
-  return state;
+  return useSyncedMatchLines();
 }
 
 let franchiseIndexPromise = null;
