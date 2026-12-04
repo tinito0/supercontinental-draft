@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { onSnapshot } from 'firebase/firestore';
+import { doc, onSnapshot, serverTimestamp, setDoc } from 'firebase/firestore';
+import { LOCKS_INDEX_DOC, indexLocks, sameLocks } from '../supabase/functions/_shared/locksIndex.js';
 import { handleListenerError } from '../utils/listenerErrorHandler.js';
 
 const INITIAL_RETRY_KEYS = Object.freeze({ teams: 0, locks: 0, profile: 0 });
@@ -33,7 +34,8 @@ export function useFirebaseData(
   getPrivateProfileRef,
   setError,
   setIsLoading,
-  showNotification
+  showNotification,
+  { isAdmin = false } = {},
 ) {
   const [cart, setCart] = useState([]);
   const [isCartSynced, setIsCartSynced] = useState(false);
@@ -109,7 +111,9 @@ export function useFirebaseData(
     };
   }, [userId, isAuthReady, getPrivateCartCollectionRef, getPrivateProfileRef, handleError, retryKeys.profile]);
 
-  // Public player locks
+  // Public player locks. Managers read the one-document copy (supabase/functions/_shared/locksIndex.js): 1 read per
+  // opening instead of ~400 on the Spark plan. Without a complete copy (or if it can't be read) they read player_locks
+  // as before. The admin reads player_locks, the ownership record, and rewrites the copy when it differs.
   useEffect(() => {
     if (!isAuthReady) {
       setIsLocksLoaded(false);
@@ -120,28 +124,87 @@ export function useFirebaseData(
 
     setLocksStatus('loading');
     let locksSynced = false;
-    const unsubLocks = onSnapshot(
-      getPublicLocksCollectionRef(),
-      { includeMetadataChanges: true },
-      (snap) => {
-        const firstSync = !locksSynced && !snap.metadata.fromCache;
-        if (snap.docChanges().length > 0 || firstSync || snap.empty) {
-          const data = {};
-          snap.docs.forEach(d => data[d.id] = d.data());
-          setPlayerLocks(data);
-          setIsLocksLoaded(true);
-          setLocksStatus('ready');
-        }
-        if (firstSync) {
-          locksSynced = true;
-          setIsLocksSynced(true);
-        }
-      },
-      (err) => { setLocksStatus('error'); handleError("Public Locks", err); }
-    );
+    let stopped = false;
+    let unsubCollection = null;
+    let unsubIndex = null;
+    let healTimer = null;
+    let indexCopy;            // admin: the copy as the server has it (undefined until read)
+    let latestLocks = null;   // admin: player_locks as the server has it
+    const locksRef = getPublicLocksCollectionRef();
+    const indexRef = doc(locksRef.firestore, `${locksRef.parent.path}/${LOCKS_INDEX_DOC}`);
 
-    return unsubLocks;
-  }, [isAuthReady, getPublicLocksCollectionRef, handleError, retryKeys.locks]);
+    const publish = (data, fromServer) => {
+      setPlayerLocks(data);
+      setIsLocksLoaded(true);
+      setLocksStatus('ready');
+      if (fromServer && !locksSynced) {
+        locksSynced = true;
+        setIsLocksSynced(true);
+      }
+    };
+
+    // Admin only: once both have settled for a few seconds, a copy that is missing, incomplete or different is
+    // rewritten whole from player_locks (the market function's masked writes keep it current in between).
+    const scheduleHeal = () => {
+      clearTimeout(healTimer);
+      healTimer = setTimeout(() => {
+        if (stopped || indexCopy === undefined || !latestLocks) return;
+        if (indexCopy?.complete === true && sameLocks(indexCopy.locks, latestLocks)) return;
+        setDoc(indexRef, { locks: indexLocks(latestLocks), complete: true, healedAt: serverTimestamp() })
+          .catch(err => console.warn('[locks index] no se pudo actualizar la copia:', err));
+      }, 5000);
+    };
+
+    const listenCollection = () => {
+      if (unsubCollection || stopped) return;
+      unsubCollection = onSnapshot(
+        locksRef,
+        { includeMetadataChanges: true },
+        (snap) => {
+          const fromServer = !snap.metadata.fromCache;
+          if (snap.docChanges().length > 0 || (fromServer && !locksSynced) || snap.empty) {
+            const data = {};
+            snap.docs.forEach(d => data[d.id] = d.data());
+            publish(data, fromServer);
+            if (isAdmin && fromServer && !snap.metadata.hasPendingWrites) { latestLocks = data; scheduleHeal(); }
+          }
+        },
+        (err) => { setLocksStatus('error'); handleError("Public Locks", err); }
+      );
+    };
+
+    if (isAdmin) {
+      listenCollection();
+      unsubIndex = onSnapshot(indexRef, (snap) => {
+        if (snap.metadata.fromCache) return;
+        indexCopy = snap.exists() ? snap.data() : null;
+        scheduleHeal();
+      }, () => {});
+    } else {
+      unsubIndex = onSnapshot(
+        indexRef,
+        { includeMetadataChanges: true },
+        (snap) => {
+          const fromServer = !snap.metadata.fromCache;
+          const copy = snap.exists() ? snap.data() : null;
+          if (copy?.complete !== true) {
+            // No usable copy (yet): read player_locks like before. A cached miss waits for the server's answer.
+            if (fromServer) { unsubIndex?.(); unsubIndex = null; listenCollection(); }
+            return;
+          }
+          if (!snap.metadata.hasPendingWrites) publish(copy.locks || {}, fromServer);
+        },
+        () => { unsubIndex?.(); unsubIndex = null; listenCollection(); }
+      );
+    }
+
+    return () => {
+      stopped = true;
+      clearTimeout(healTimer);
+      unsubIndex?.();
+      unsubCollection?.();
+    };
+  }, [isAuthReady, isAdmin, getPublicLocksCollectionRef, handleError, retryKeys.locks]);
 
   // Public teams
   useEffect(() => {

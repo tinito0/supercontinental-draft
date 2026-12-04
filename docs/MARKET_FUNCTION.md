@@ -145,3 +145,15 @@ npm test                                   # catálogo, constantes, token
 npm run test:rules                         # función + reglas contra el emulador (Java 21)
 npx supabase functions serve market --no-verify-jwt --env-file ruta/.env.market   # opcional, necesita Docker
 ```
+
+## Copia de los locks (`locks_index/current`)
+
+Los mánagers no leen `player_locks` entero (~400 documentos por sesión, demasiado para el plan Spark): leen
+`public/data/locks_index/current`, un documento con `locks.{playerId} = { lockedBy, teamName, lockedAt, isFranchise,
+isDraftee }` (`_shared/locksIndex.js`).
+- Cada acción que crea, mueve o borra un lock (`signPlayer`, `acceptOffer`, `releasePlayer`, el pick y el deshacer del
+  draft de promesas, `resetFranchise`, `migrateAccount`, `transferClub`) llama a `writeLocksIndex` en la misma
+  transacción: una escritura con máscara, sin leer la copia, así dos fichajes a la vez no se traban en ella.
+- El navegador del admin escucha `player_locks` y la copia; si difieren, la reescribe entera con `complete: true`.
+  Así se arma la primera vez y se corrige lo que cambia a mano (reinicio de temporada, borrar un club).
+- Sin `complete: true`, o si no se puede leer, el draft lee `player_locks` como antes.

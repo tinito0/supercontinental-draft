@@ -8,6 +8,7 @@ import { transferSplit } from './transferFee.js';
 import { isFranchiseEligible, FRANCHISE_RULE_TEXT } from './franchise.js';
 import { toUnits, spentOnLocks, committedInOffers } from './budget.js';
 import { marketStateAt } from './marketTime.js';
+import { LOCKS_INDEX_DOC, writeLocksIndex } from './locksIndex.js';
 import { isOfferExpired } from './offerExpiry.js';
 import { isTeamApproved, PENDING_APPROVAL_MESSAGE } from './membership.js';
 import { isYouthDraftEligible, isYouthDraftLock, youthDraftPath, youthDraftPoolIds, YOUTH_DRAFT_RULE_TEXT } from './youthDraft.js';
@@ -33,6 +34,7 @@ export function marketPaths(appId) {
     profile: uid => `${base}/users/${uid}/profile/data`,
     locks: `${base}/public/data/player_locks`,
     lock: playerId => `${base}/public/data/player_locks/${playerId}`,
+    locksIndex: `${base}/public/data/${LOCKS_INDEX_DOC}`,
     offers: `${base}/public/data/offers`,
     offer: offerId => `${base}/public/data/offers/${offerId}`,
     cart: (uid, playerId) => `${base}/users/${uid}/cart/${playerId}`,
@@ -127,7 +129,9 @@ export async function signPlayer({ tx, appId, catalog, user, playerId, isFranchi
   }
 
   const teamName = profile.data.teamName || team.data.teamName || 'Equipo';
-  tx.create(paths.lock(lockId), { lockedBy: user.uid, teamName, lockedAt: now.toISOString(), isFranchise });
+  const newLock = { lockedBy: user.uid, teamName, lockedAt: now.toISOString(), isFranchise };
+  tx.create(paths.lock(lockId), newLock);
+  writeLocksIndex(tx, paths.locksIndex, { [lockId]: newLock });
   if (isFranchise) {
     tx.update(paths.profile(user.uid), { franchisePlayerUsed: true, franchisePlayerId: player.Id });
   }
@@ -218,6 +222,7 @@ export async function acceptOffer({ tx, appId, catalog, user, offerId, now = new
   const withoutPlayer = roster => (Array.isArray(roster) ? roster : []).filter(p => String(p.Id) !== lockId);
 
   tx.update(paths.lock(lockId), { lockedBy: buyerId, teamName: buyerName, lockedAt: at });
+  writeLocksIndex(tx, paths.locksIndex, { [lockId]: { ...lock.data, lockedBy: buyerId, teamName: buyerName, lockedAt: at } });
   // The seller's private copy goes now, even if the seller never opens the app again: the PES exports read
   // squads from locks, but the app shows the cart. The buyer's copy (full catalog row) is added by the app
   // (hooks/useSquadSync.js) when it sees the lock.
@@ -310,6 +315,7 @@ export async function releasePlayer({ tx, appId, user, playerId, now = new Date(
   const at = now.toISOString();
   const teamName = team?.data.teamName || lock.data.teamName || 'Equipo';
   tx.delete(paths.lock(lockId));
+  writeLocksIndex(tx, paths.locksIndex, { [lockId]: null });
   tx.delete(paths.cart(user.uid, lockId));
   if (team) {
     const roster = (Array.isArray(team.data.roster) ? team.data.roster : []).filter(p => String(p.Id) !== lockId);
@@ -364,7 +370,9 @@ export async function pickYouthDraft({ tx, appId, catalog, user, playerId, now =
   // The prospect may be renamed in the PES editor: the feed uses the published name.
   const entry = (Array.isArray(draft.data.pool) ? draft.data.pool : []).find(item => String(item?.id) === lockId);
   const playerName = typeof entry?.name === 'string' && entry.name.trim() ? entry.name.trim() : player.Name;
-  tx.create(paths.lock(lockId), { lockedBy: user.uid, teamName, lockedAt: at, isFranchise: false, isDraftee: true });
+  const draftLock = { lockedBy: user.uid, teamName, lockedAt: at, isFranchise: false, isDraftee: true };
+  tx.create(paths.lock(lockId), draftLock);
+  writeLocksIndex(tx, paths.locksIndex, { [lockId]: draftLock });
   // The REST update masks top-level fields, so the whole `picks` map is replaced, not merged.
   tx.update(paths.youthDraft, { picks: { ...picks, [user.uid]: player.Id }, turnTeamId: null, updatedAt: at });
   tx.update(paths.team(user.uid), { marketUpdatedAt: at });
@@ -396,7 +404,10 @@ export async function undoYouthDraftPick({ tx, appId, user, teamId, now = new Da
   ]);
 
   const at = now.toISOString();
-  if (lock && isYouthDraftLock(lock.data) && lock.data.lockedBy === teamId) tx.delete(paths.lock(lockId));
+  if (lock && isYouthDraftLock(lock.data) && lock.data.lockedBy === teamId) {
+    tx.delete(paths.lock(lockId));
+    writeLocksIndex(tx, paths.locksIndex, { [lockId]: null });
+  }
   tx.delete(paths.cart(teamId, lockId));
   if (team) {
     const roster = (Array.isArray(team.data.roster) ? team.data.roster : []).filter(p => String(p.Id) !== lockId);
@@ -437,6 +448,7 @@ export async function resetFranchise({ tx, appId, user, teamId, now = new Date()
     else lockState = 'otherClub';
     if (lockState === 'released') {
       tx.delete(paths.lock(lockId));
+      writeLocksIndex(tx, paths.locksIndex, { [lockId]: null });
       if (team) {
         const roster = (Array.isArray(team.data.roster) ? team.data.roster : []).filter(p => String(p?.Id) !== lockId);
         tx.update(paths.team(teamId), { roster, rosterUpdatedAt: now.toISOString() });
@@ -488,6 +500,7 @@ export async function migrateAccount({ tx, appId, user, newUser, now = new Date(
   tx.update(paths.profile(oldUid), { migratedTo: newUid, providers, migratedAt: at });
   tx.delete(paths.team(oldUid));
   locks.forEach(lock => tx.update(paths.lock(lock.id), { lockedBy: newUid }));
+  writeLocksIndex(tx, paths.locksIndex, Object.fromEntries(locks.map(lock => [lock.id, { ...lock.data, lockedBy: newUid }])));
   cart.forEach(row => {
     tx.create(paths.cart(newUid, row.id), row.data);
     tx.delete(paths.cart(oldUid, row.id));
@@ -575,6 +588,7 @@ export async function transferClub({ tx, appId, user, fromUid, toUid, managerNam
   tx.delete(paths.team(fromUid));
 
   locks.forEach(lock => tx.update(paths.lock(lock.id), { lockedBy: toUid }));
+  writeLocksIndex(tx, paths.locksIndex, Object.fromEntries(locks.map(lock => [lock.id, { ...lock.data, lockedBy: toUid }])));
   // Offer history entries keep the old teamId: they are a log, shown by team name.
   sent.forEach(offer => tx.update(paths.offer(offer.id), { senderId: toUid }));
   received.forEach(offer => tx.update(paths.offer(offer.id), { targetTeamId: toUid }));

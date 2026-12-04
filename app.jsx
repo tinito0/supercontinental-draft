@@ -713,7 +713,8 @@ function App() {
 
 
   const { cart, isCartSynced, playerLocks, isLocksLoaded, isLocksSynced, allTeams, isTeamsLoaded, userProfile, teamsStatus, locksStatus, retryFirebaseData } = useFirebaseData(
-    userId, isAuthReady, getPrivateCartCollectionRef, getPublicLocksCollectionRef, getPublicTeamsCollectionRef, getPrivateProfileRef, setAppError, setIsLoading, showStatusMessage);
+    userId, isAuthReady, getPrivateCartCollectionRef, getPublicLocksCollectionRef, getPublicTeamsCollectionRef, getPrivateProfileRef, setAppError, setIsLoading, showStatusMessage,
+    { isAdmin: Boolean(isAdmin) });
 
   const playerById = useMemo(() => {
     const map = new Map();

@@ -424,3 +424,13 @@ describe('shared formations (auditoría S7)', () => {
     await assertFails(addDoc(formations(db), { ...valid('buyer'), createdBy: 'someone-else' }));
   });
 });
+
+describe('locks index', () => {
+  const indexRef = db => doc(db, `${base}/public/data/locks_index/current`);
+
+  it('anyone reads it; only the admin writes it', async () => {
+    await assertSucceeds(getDoc(indexRef(env.unauthenticatedContext().firestore())));
+    await assertFails(setDoc(indexRef(as('mallory')), { complete: true, locks: {} }));
+    await assertSucceeds(setDoc(indexRef(env.authenticatedContext('2Qn5j9a9ABW66iPyFL6ZfqwXBqG3').firestore()), { complete: true, locks: {} }));
+  });
+});
