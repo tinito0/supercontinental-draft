@@ -67,3 +67,18 @@ describe('stateEditCount', () => {
     expect(stateEditCount(undefined, 'base')).toBe(0);
   });
 });
+
+describe('autosave countdown', () => {
+  it('waits 5 s and counts whole seconds down to 1', async () => {
+    const { autosaveSecondsLeft } = await import('../components/formation/boardSaveState.js');
+    const { AUTOSAVE_DELAY_MS } = await import('../hooks/useLineupSave.js');
+    expect(AUTOSAVE_DELAY_MS).toBe(5000);
+    const due = 10_000;
+    expect(autosaveSecondsLeft(due, due - 5000)).toBe(5);
+    expect(autosaveSecondsLeft(due, due - 4001)).toBe(5);
+    expect(autosaveSecondsLeft(due, due - 4000)).toBe(4);
+    expect(autosaveSecondsLeft(due, due - 10)).toBe(1);
+    expect(autosaveSecondsLeft(due, due + 50)).toBe(1);
+    expect(autosaveSecondsLeft(null)).toBeNull();
+  });
+});

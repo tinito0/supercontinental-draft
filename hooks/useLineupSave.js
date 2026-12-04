@@ -3,8 +3,9 @@ import { saveLineup } from '../services/lineupService.js';
 import { checkBench, benchBlockMessage } from '../utils/squadRules.js';
 import { SAVE_STATUS, isBenchBlock, lineupSaveErrorMessage } from '../components/formation/boardSaveState.js';
 
-// Wait after the last change before saving on its own (a burst of changes = one write).
-const AUTOSAVE_DELAY_MS = 700;
+// Wait for 5 s without changes before saving on its own: placing several players is one write, and the status line
+// counts the wait down («Guardando en 5 s»).
+export const AUTOSAVE_DELAY_MS = 5000;
 const SAVED_VISIBLE_MS = 2500;
 
 /**
@@ -18,6 +19,8 @@ const SAVED_VISIBLE_MS = 2500;
 export function useLineupSave({ buildPayload, cart, benchMin, showStatusMessage, onSaved, changeDeps }) {
   const [status, setStatus] = useState(SAVE_STATUS.idle);
   const [problem, setProblem] = useState(null);
+  // When the waiting autosave fires (ms epoch), for the countdown; null when nothing waits.
+  const [dueAt, setDueAt] = useState(null);
   const pendingRef = useRef(false);
   const timerRef = useRef(null);
   const savedTimerRef = useRef(null);
@@ -80,8 +83,10 @@ export function useLineupSave({ buildPayload, cart, benchMin, showStatusMessage,
     pendingRef.current = false;
     setStatus(SAVE_STATUS.pending);
     clearTimeout(timerRef.current);
+    setDueAt(Date.now() + AUTOSAVE_DELAY_MS);
     timerRef.current = setTimeout(() => {
       timerRef.current = null;
+      setDueAt(null);
       enqueue({ manual: false });
     }, AUTOSAVE_DELAY_MS);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- changeDeps is the caller's list of board values
@@ -91,6 +96,7 @@ export function useLineupSave({ buildPayload, cart, benchMin, showStatusMessage,
   const saveNow = useCallback(({ manual = true } = {}) => {
     clearTimeout(timerRef.current);
     timerRef.current = null;
+    setDueAt(null);
     return enqueue({ manual });
   }, [enqueue]);
 
@@ -113,5 +119,5 @@ export function useLineupSave({ buildPayload, cart, benchMin, showStatusMessage,
   /** An edit waits or a save is in flight: a snapshot from another device must not replace the board now. */
   const isBusy = useCallback(() => Boolean(timerRef.current || pendingRef.current || inFlightRef.current), []);
 
-  return { status, problem, markPending, saveNow, flush, isBusy };
+  return { status, problem, dueAt, markPending, saveNow, flush, isBusy };
 }
