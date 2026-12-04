@@ -153,7 +153,9 @@ per browser). Never store binaries in Firestore or localStorage.
   every visit: the PES editor keeps saved ops in IndexedDB (`pes/opsCache.js`) and the league site keeps
   `match_lines`/`live_matches` (`utils/matchLinesCache.js`, `hooks/useLeagueData.js`), both reading only documents
   newer than their last read (`createdAt`/`discardedAt`, `updatedAt`). A new writer of those collections must set
-  those server times.
+  those server times. Managers read `player_locks` through one copy, `public/data/locks_index/current`
+  (`supabase/functions/_shared/locksIndex.js`): every server writer of a lock calls `writeLocksIndex` in the same
+  transaction, and the admin's browser rewrites the copy when it differs (`hooks/useFirebaseData.js`).
 - A knowledge graph lives in `graphify-out/`. Query it before broad searches (`graphify query "<q>"`) and run
   `graphify update .` after code changes. It misses string-path Firestore coupling, `.sql`, rules and CSS.
 

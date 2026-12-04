@@ -58,6 +58,13 @@ service cloud.firestore {
         allow write: if isAdmin();
       }
 
+      // Copia de todos los locks en un documento (supabase/functions/_shared/locksIndex.js): el draft lee 1 en vez
+      // de ~400. La escribe el servidor en cada fichaje y el navegador del admin la reconstruye si difiere.
+      match /public/data/locks_index/{docId} {
+        allow read: if true;
+        allow write: if isAdmin();
+      }
+
       // Equipos públicos. El dueño edita su nombre, escudo, formación y plantilla visible; el
       // presupuesto y la whitelist sólo los cambia el admin (o el servidor en un traspaso). El once (lineup,
       // matchBench) lo guarda el servidor, que valida la media del banco (supabase/functions/_shared/lineup.js).

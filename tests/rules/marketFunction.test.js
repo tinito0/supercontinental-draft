@@ -420,3 +420,51 @@ describe('request validation', () => {
     await expectMarketError(call('mallory', { action: 'acceptOffer', offerId: 'a/b' }), /inválida/);
   });
 });
+
+describe('locks index (public/data/locks_index/current)', () => {
+  const indexPath = `${base}/public/data/locks_index/current`;
+  const locksNow = async () => {
+    let rows = {};
+    await env.withSecurityRulesDisabled(async ctx => {
+      const snap = await getDocs(collection(ctx.firestore(), `${base}/public/data/player_locks`));
+      rows = Object.fromEntries(snap.docs.map(d => [d.id, d.data()]));
+    });
+    return rows;
+  };
+
+  it('follows signing, accepting an offer and releasing, entry by entry, without touching the others', async () => {
+    const { sameLocks } = await import('../../supabase/functions/_shared/locksIndex.js');
+    // A complete copy, as the admin's browser leaves it.
+    await seed(db => setDoc(doc(db, indexPath), { complete: true, locks: { 7511: { lockedBy: 'seller', teamName: 'Team seller', lockedAt: null, isFranchise: false, isDraftee: false } } }));
+
+    await sign('mallory', 9100);
+    let index = await read(indexPath);
+    expect(index.complete).toBe(true);
+    expect(index.locks['9100']).toMatchObject({ lockedBy: 'mallory', teamName: 'Team mallory', isFranchise: false });
+    expect(index.locks['7511']).toMatchObject({ lockedBy: 'seller' });
+    expect(index.updatedAt).toBeTruthy();
+
+    await accept('seller');
+    index = await read(indexPath);
+    expect(index.locks['7511']).toMatchObject({ lockedBy: 'buyer', teamName: 'Team buyer' });
+
+    await call('mallory', { action: 'release', playerId: 9100 });
+    index = await read(indexPath);
+    expect(index.locks['9100']).toBeUndefined();
+    expect(sameLocks(index.locks, await locksNow())).toBe(true);
+  });
+
+  it('a missing copy is started incomplete, so managers keep reading player_locks', async () => {
+    await sign('mallory', 9100);
+    const index = await read(indexPath);
+    expect(index.complete).toBeUndefined();
+    expect(Object.keys(index.locks)).toEqual(['9100']);
+  });
+
+  it('two managers signing different players at once both land in the copy', async () => {
+    await seed(db => setDoc(doc(db, indexPath), { complete: true, locks: {} }));
+    await Promise.all([sign('mallory', 9100), sign('buyer', 8000)]);
+    const index = await read(indexPath);
+    expect(Object.keys(index.locks).sort()).toEqual(['8000', '9100']);
+  });
+});
