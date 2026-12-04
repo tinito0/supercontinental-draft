@@ -1,0 +1,25 @@
+# Manual: prints the last error lines of the Supabase Edge Functions (Management API logs), to see why a call
+# answered "No se pudo completar la operación". Read-only.
+name: function-logs
+on:
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: How far back to look, in minutes
+        default: '120'
+jobs:
+  logs:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Error logs of the functions
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          MINUTES: ${{ inputs.minutes }}
+        run: |
+          start=$(date -u -d "-${MINUTES} minutes" +%Y-%m-%dT%H:%M:%SZ)
+          end=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          sql="select datetime(timestamp) as t, event_message from function_logs where event_message like '%error%' or event_message like '%Error%' order by timestamp desc limit 40"
+          curl -sS -G "https://api.supabase.com/v1/projects/pcmhsucbtonnaikiatuy/analytics/endpoints/logs.all" \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+            --data-urlencode "sql=$sql" --data-urlencode "iso_timestamp_start=$start" --data-urlencode "iso_timestamp_end=$end" \
+            | jq -r '.result[]? | "\(.t)  \(.event_message)"' | cut -c1-1500
