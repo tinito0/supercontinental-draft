@@ -2,11 +2,13 @@
 //  - sources: the original files, keyed by SHA-256. Written once, never overwritten.
 //  - drafts:  pending (unsaved) operations per workspace, so they survive a refresh.
 //  - assets:  generated textures cached locally (the shared copy lives in Firestore).
+//  - opsCache: the saved operations already read, per workspace (pes/opsCache.js), so opening the editor reads
+//    only the new ones from Firestore.
 // localStorage is never used for binary data.
 
 const DB_NAME = 'scl-pes-workspace';
-const DB_VERSION = 1;
-const STORES = ['sources', 'drafts', 'assets'];
+const DB_VERSION = 2;
+const STORES = ['sources', 'drafts', 'assets', 'opsCache'];
 
 let dbPromise = null;
 
@@ -89,3 +91,7 @@ export const clearDraft = wsId => del('drafts', wsId);
 
 export const getAsset = sha256 => get('assets', sha256);
 export const putAsset = (sha256, bytes) => put('assets', sha256, bytes);
+
+export const getOpsCache = wsId => get('opsCache', wsId);
+export const putOpsCache = (wsId, cache) => put('opsCache', wsId, cache);
+export const clearOpsCache = wsId => del('opsCache', wsId);
