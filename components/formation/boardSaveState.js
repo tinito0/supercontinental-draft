@@ -49,3 +49,8 @@ export function droppedStartersMessage(dropped, cart) {
 export function stateEditCount(states, stateId) {
   return Object.keys(states?.positions?.[stateId] || {}).length + Object.keys(states?.roles?.[stateId] || {}).length;
 }
+
+/** Whole seconds shown until a waiting autosave fires (`dueAt`, ms epoch): never 0 while it waits; null without one. */
+export function autosaveSecondsLeft(dueAt, now = Date.now()) {
+  return dueAt ? Math.max(1, Math.ceil((dueAt - now) / 1000)) : null;
+}

@@ -461,7 +461,7 @@ export const FormationModal = memo(function FormationModal({ isVisible, isPage, 
                 <ClipboardList className="w-5 h-5 text-accent-soft" aria-hidden="true" />Táctica
               </h2>
             )}
-            <SaveStatusLine status={saveStatus} />
+            <SaveStatusLine status={saveStatus} dueAt={save.dueAt} />
           </div>
           <div className="flex items-center gap-2 shrink-0">
             <SaveNowButton status={saveStatus} onSave={() => save.saveNow()} />
