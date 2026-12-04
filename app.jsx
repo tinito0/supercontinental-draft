@@ -1415,7 +1415,8 @@ function App() {
       return;
     }
 
-    const chatQuery = query(getManagerChatCollectionRef(), orderBy('createdAt', 'desc'), limit(80));
+    // 40 messages: each opening of the draft reads them all (Spark quota); older ones are rarely scrolled to.
+    const chatQuery = query(getManagerChatCollectionRef(), orderBy('createdAt', 'desc'), limit(40));
     const unsub = onSnapshot(chatQuery,
       (snap) => {
         const messages = snap.docs
