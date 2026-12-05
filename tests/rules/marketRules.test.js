@@ -76,7 +76,7 @@ function acceptBatch(db, accepter, { amount = 11000000, status = 'accepted' } = 
 
 describe('public team documents', () => {
   it('a manager can update the visual fields and formation of their own team', async () => {
-    await assertSucceeds(setDoc(team(as('mallory'), 'mallory'), { teamName: 'M', logoUrl: 'x', formation: '4-4-2', roster: [] }, { merge: true }));
+    await assertSucceeds(setDoc(team(as('mallory'), 'mallory'), { teamName: 'M', logoUrl: '/logo.webp', formation: '4-4-2', roster: [] }, { merge: true }));
   });
 
   it("a manager cannot change another team's budget, roster or whitelist", async () => {
@@ -432,5 +432,58 @@ describe('locks index', () => {
     await assertSucceeds(getDoc(indexRef(env.unauthenticatedContext().firestore())));
     await assertFails(setDoc(indexRef(as('mallory')), { complete: true, locks: {} }));
     await assertSucceeds(setDoc(indexRef(env.authenticatedContext('2Qn5j9a9ABW66iPyFL6ZfqwXBqG3').firestore()), { complete: true, locks: {} }));
+  });
+});
+
+describe('youth draft pool', () => {
+  const config = (db, id) => doc(db, `${base}/public/data/config/${id}`);
+  const admin = () => env.authenticatedContext('2Qn5j9a9ABW66iPyFL6ZfqwXBqG3').firestore();
+
+  it('only the club on the clock and admins read the pool; the rehearsal is admin-only; the public doc stays public', async () => {
+    await env.withSecurityRulesDisabled(async ctx => {
+      const db = ctx.firestore();
+      await setDoc(config(db, 'youthDraft'), { turnTeamId: 'buyer', picks: {}, pool: [] });
+      await setDoc(config(db, 'youthDraftPool'), { pool: [{ id: 7000 }] });
+      await setDoc(config(db, 'youthDraftTest'), { pool: [{ id: 7000 }] });
+    });
+    await assertSucceeds(getDoc(config(env.unauthenticatedContext().firestore(), 'youthDraft')));
+    await assertSucceeds(getDoc(config(as('buyer'), 'youthDraftPool')));
+    await assertFails(getDoc(config(as('mallory'), 'youthDraftPool')));
+    await assertFails(getDoc(config(env.unauthenticatedContext().firestore(), 'youthDraftPool')));
+    await assertSucceeds(getDoc(config(admin(), 'youthDraftPool')));
+    await assertFails(getDoc(config(as('buyer'), 'youthDraftTest')));
+    await assertSucceeds(getDoc(config(admin(), 'youthDraftTest')));
+    await assertFails(setDoc(config(as('buyer'), 'youthDraftPool'), { pool: [] }));
+  });
+});
+
+describe('write validation (OWASP)', () => {
+  it('a team crest must be https or a file of the site', async () => {
+    await env.withSecurityRulesDisabled(ctx => setDoc(doc(ctx.firestore(), `${base}/public/data/teams/mallory`), { teamName: 'M', logoUrl: '/logo.webp' }));
+    const db = as('mallory');
+    const team = doc(db, `${base}/public/data/teams/mallory`);
+    await assertSucceeds(updateDoc(team, { logoUrl: 'https://example.supabase.co/x.webp' }));
+    await assertSucceeds(updateDoc(team, { logoUrl: '/Logos_equipos/Portland.webp' }));
+    await assertFails(updateDoc(team, { logoUrl: 'javascript:alert(1)' }));
+    await assertFails(updateDoc(team, { logoUrl: 'http://tracker.example/p.gif' }));
+    await assertFails(updateDoc(team, { logoUrl: 'data:image/svg+xml,<svg/>' }));
+    await assertSucceeds(updateDoc(team, { logoUrl: 'Logos_equipos/Portland.webp' }));
+    await assertSucceeds(updateDoc(team, { logoUrl: '' }));
+    await assertFails(updateDoc(team, { crestHdUrl: 'https://x.example/a.png' }));
+  });
+
+  it('presence takes only its three fields with the server time', async () => {
+    const db = as('mallory');
+    const mine = doc(db, `${base}/presence/mallory`);
+    await assertSucceeds(setDoc(mine, { lastSeen: serverTimestamp(), teamName: 'M', online: true }));
+    await assertFails(setDoc(mine, { lastSeen: new Date('2099-01-01'), teamName: 'M', online: true }));
+    await assertFails(setDoc(mine, { lastSeen: serverTimestamp(), teamName: 'M', online: true, admin: true }));
+    await assertFails(setDoc(doc(db, `${base}/presence/buyer`), { lastSeen: serverTimestamp(), teamName: 'B', online: true }));
+  });
+
+  it('own subcollections: only the ones the app uses', async () => {
+    const db = as('mallory');
+    await assertSucceeds(setDoc(doc(db, `${base}/users/mallory/saved_filters/f1`), { name: 'x' }));
+    await assertFails(setDoc(doc(db, `${base}/users/mallory/anything/f1`), { blob: 'x' }));
   });
 });

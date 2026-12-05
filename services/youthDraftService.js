@@ -1,12 +1,14 @@
 // Admin writes of the youth-draft documents (utils/youthDraft.js describes them). firestore.rules let only the admin
 // (or the PES Super Admin) write config/*. Real picks go through the market function (services/marketService.js);
 // rehearsal picks (config/youthDraftTest) are written here, since they sign nobody.
-import { deleteDoc, doc, runTransaction, serverTimestamp, setDoc } from 'firebase/firestore';
+import { deleteDoc, doc, runTransaction, serverTimestamp, setDoc, writeBatch } from 'firebase/firestore';
 import { db } from '../config/firebase.js';
 import { APP_ID } from '../utils/constants.js';
-import { youthDraftPath, youthDraftTestPath, rehearsalPick, rehearsalUndo } from '../utils/youthDraft.js';
+import { youthDraftPath, youthDraftPoolPath, youthDraftTestPath, rehearsalPick, rehearsalUndo } from '../utils/youthDraft.js';
 
 const draftRef = (test = false) => doc(db, test ? youthDraftTestPath(APP_ID) : youthDraftPath(APP_ID));
+// The pool's sheets: readable only by the club on the clock, admins and PES roles (firestore.rules).
+const poolRef = () => doc(db, youthDraftPoolPath(APP_ID));
 
 // mergeFields: each field is replaced whole. With merge: true a removed candidate or team would stay in the map.
 const write = (data, test = false) => setDoc(draftRef(test), { ...data, updatedAt: serverTimestamp() }, { mergeFields: [...Object.keys(data), 'updatedAt'] });
@@ -14,14 +16,29 @@ const write = (data, test = false) => setDoc(draftRef(test), { ...data, updatedA
 /** Ids marked as prospects in the PES editor (not published yet). */
 export const saveCandidates = (ids) => write({ candidates: [...new Set(ids.map(Number))] });
 
-/** Publishes the pool built from the PES working copy. The market function reads `pool` from then on. */
-export const publishPool = ({ pool, workspaceId }) => write({ pool, workspaceId: workspaceId || null, publishedAt: new Date().toISOString() });
+/**
+ * Publishes the pool built from the PES working copy: the sheets to the private document, and to the public one
+ * only their count (`pool` stays empty there). The market function reads the private one.
+ */
+export const publishPool = ({ pool, workspaceId }) => {
+  const batch = writeBatch(db);
+  batch.set(poolRef(), { pool, updatedAt: serverTimestamp() });
+  const data = { pool: [], poolSize: pool.length, workspaceId: workspaceId || null, publishedAt: new Date().toISOString() };
+  batch.set(draftRef(), { ...data, updatedAt: serverTimestamp() }, { mergeFields: [...Object.keys(data), 'updatedAt'] });
+  return batch.commit();
+};
 
 /**
  * Takes the published pool off the market (they go back to regular signings); candidates and order stay.
  * Only before the first pick: the caller checks isPoolLocked.
  */
-export const unpublishPool = () => write({ pool: [], turnTeamId: null, publishedAt: null });
+export const unpublishPool = () => {
+  const batch = writeBatch(db);
+  batch.set(poolRef(), { pool: [], updatedAt: serverTimestamp() });
+  const data = { pool: [], poolSize: 0, turnTeamId: null, publishedAt: null };
+  batch.set(draftRef(), { ...data, updatedAt: serverTimestamp() }, { mergeFields: [...Object.keys(data), 'updatedAt'] });
+  return batch.commit();
+};
 
 /**
  * Starts a rehearsal with this pool and the real draft's order: clean picks, no turn open.
@@ -51,4 +68,7 @@ export const undoRehearsalPick = ({ teamId }) => runTransaction(db, async (tx) =
 });
 
 /** Deletes the whole draft: pool, order and picks. Picked players keep their locks until the season reset. */
-export const deleteYouthDraft = ({ test = false } = {}) => deleteDoc(draftRef(test));
+export const deleteYouthDraft = async ({ test = false } = {}) => {
+  await deleteDoc(draftRef(test));
+  if (!test) await deleteDoc(poolRef());
+};

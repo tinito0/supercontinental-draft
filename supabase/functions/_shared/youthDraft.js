@@ -13,6 +13,16 @@ export const YOUTH_DRAFT_MAX_POOL = 40;
 export const YOUTH_DRAFT_RULE_TEXT = `Edad ${YOUTH_DRAFT_MIN_AGE}-${YOUTH_DRAFT_MAX_AGE} y media original de ${YOUTH_DRAFT_MIN_OVR} o más`;
 
 export const youthDraftPath = appId => `artifacts/${appId}/public/data/config/youthDraft`;
+// The published pool (edited sheets) lives apart from the public document: firestore.rules let only the club on the
+// clock, the admins and the PES roles read it (OWASP audit, Dec 2026). The public document keeps order, turn, picks
+// and `pickedPool`, the sheets of the prospects already chosen, so everyone sees those.
+export const youthDraftPoolPath = appId => `artifacts/${appId}/public/data/config/youthDraftPool`;
+
+/** The pool to use: the private document's, or a legacy one still inside the public document. */
+export function poolOf(draft, poolDoc) {
+  if (Array.isArray(poolDoc?.pool)) return poolDoc.pool;
+  return Array.isArray(draft?.pool) ? draft.pool : [];
+}
 
 /**
  * Eligibility uses the catalog values (the unedited game data), never the edited rating.

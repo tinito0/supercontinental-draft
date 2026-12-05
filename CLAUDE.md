@@ -39,7 +39,9 @@ Firebase Auth authorized domains and the Supabase secrets `MARKET_ALLOWED_ORIGIN
 `OVERLAY_SITE_URL`.
 
 There is no linter or type checker; plain JS/JSX, ES modules. Env vars: copy `.env.example` to `.env`
-(Firebase `VITE_FIREBASE_*`; Supabase vars are only needed for PES textures).
+(Firebase `VITE_FIREBASE_*`; Supabase vars are only needed for PES textures; `VITE_APPCHECK_SITE_KEY` turns on
+Firebase App Check with reCAPTCHA v3, `config/firebaseCore.js`). The CSP in `vercel.json` is enforced: a new external
+script, frame or connection host has to be added there.
 
 ## Architecture
 
@@ -80,6 +82,9 @@ Screens and heavy modals are `React.lazy`; a `vite:preloadError` reloads the pag
 - `artifacts/${APP_ID}/presence/{uid}`, `artifacts/${APP_ID}/users/{uid}/{cart,profile/data,…}`
 - `pes_roles/{uid}`, `pes_workspaces/{wsId}/{ops,exports,meta}`
 - `APP_ID` comes from `utils/constants.js`, not from the Firebase config.
+- Youth draft: `config/youthDraft` is public (order, turn, picks, `pickedPool` = sheets already chosen);
+  `config/youthDraftPool` holds the published sheets and only the club on the clock, admins and PES roles read it;
+  `config/youthDraftTest` (rehearsal) is admin-only.
 - `services/draftTeamsService.js` is the single team loader used by both PES exports. Reuse it; do not add another.
 
 **Auth/roles:** Firebase Auth (email/password + Google, with a legacy-account linking flow). A new account's team

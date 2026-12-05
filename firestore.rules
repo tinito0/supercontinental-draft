@@ -10,6 +10,12 @@ service cloud.firestore {
       return value is string && value.size() <= max;
     }
 
+    // Imagen de un equipo: vacía, un link https o un archivo del propio sitio (/logo.webp, Logos_equipos/x.webp).
+    // Ni http, ni data:, ni javascript: (un esquema lleva ':', que la ruta local no admite).
+    function isImageRef(value) {
+      return isShortText(value, 500) && (value == '' || value.matches('https://[^\\s]+') || value.matches('/?[A-Za-z0-9_][A-Za-z0-9_./-]*'));
+    }
+
     // App admin: the hardcoded UID, the `admin` claim, or the PES super_admin role. The role counts through
     // its `pes_role` claim (scripts/sync-pes-claims.mjs), not the pes_roles doc, so granting it takes a
     // claims sync with the service account and costs no get() here.
@@ -76,6 +82,7 @@ service cloud.firestore {
             request.auth.uid == teamId
             && request.resource.data.get('inWhitelist', false) == false
             && request.resource.data.get('approved', true) == false
+            && (!('logoUrl' in request.resource.data) || isImageRef(request.resource.data.logoUrl))
             && !request.resource.data.keys().hasAny(serverLineupKeys())
             && (request.resource.data.budget == defaultBudget()
               || request.resource.data.budget == get(profilePath(teamId)).data.budget)
@@ -83,7 +90,8 @@ service cloud.firestore {
         );
         allow update: if isAuth() && (
           isAdmin()
-          || (request.auth.uid == teamId && !changedKeys().hasAny(['budget', 'inWhitelist', 'userId', 'marketUpdatedAt', 'approved'])
+          || (request.auth.uid == teamId && !changedKeys().hasAny(['budget', 'inWhitelist', 'userId', 'marketUpdatedAt', 'approved', 'crestHdUrl'])
+            && (!changedKeys().hasAny(['logoUrl']) || isImageRef(request.resource.data.logoUrl))
             && !changedKeys().hasAny(serverLineupKeys()))
         );
         allow delete: if isAdmin();
@@ -370,8 +378,21 @@ service cloud.firestore {
 
       // La configuración de mercado cambia permisos funcionales y debe ser admin-only.
       match /public/data/config/{configId} {
-        allow read: if true;
+        // El grupo del draft de promesas y el ensayo tienen las fichas editadas: no son públicos (auditoría OWASP).
+        allow read: if !(configId in ['youthDraftPool', 'youthDraftTest']);
         allow write: if isAdmin();
+      }
+
+      // Fichas del grupo publicado: las lee el club que tiene el turno, el admin y los roles del Editor PES. El resto
+      // ve solo las ya elegidas (pickedPool en config/youthDraft, las escribe el servidor al elegir).
+      match /public/data/config/youthDraftPool {
+        allow read: if hasPesRole() || (isAuth()
+          && get(/databases/$(database)/documents/artifacts/$(appId)/public/data/config/youthDraft).data.get('turnTeamId', null) == request.auth.uid);
+      }
+
+      // Ensayo del draft: solo admins (y el Super Admin del Editor PES).
+      match /public/data/config/youthDraftTest {
+        allow read: if isPesSuper();
       }
 
       // Colección legacy usada exclusivamente por operaciones de mantenimiento.
@@ -382,7 +403,12 @@ service cloud.firestore {
       // Presencia online de managers
       match /presence/{userId} {
         allow read: if true;
-        allow create, update: if isAuth() && (request.auth.uid == userId || isAdmin());
+        // Solo estos tres campos, el nombre corto y la hora la pone el servidor (no se puede figurar online a futuro).
+        allow create, update: if isAuth() && (isAdmin() || (request.auth.uid == userId
+          && request.resource.data.keys().hasOnly(['lastSeen', 'teamName', 'online'])
+          && request.resource.data.lastSeen == request.time
+          && request.resource.data.online is bool
+          && isShortText(request.resource.data.get('teamName', ''), 60)));
         allow delete: if isAuth() && (request.auth.uid == userId || isAdmin());
       }
 
@@ -429,7 +455,10 @@ service cloud.firestore {
 
       // Resto de colecciones del usuario (notifications, tactics, notes, ratings)
       match /users/{userId}/{collectionId}/{docId} {
-        allow read, write: if isAuth() && (request.auth.uid == userId || isAdmin()) && !(collectionId in ['cart', 'profile']);
+        allow read: if isAuth() && (request.auth.uid == userId || isAdmin()) && !(collectionId in ['cart', 'profile']);
+        // Solo las subcolecciones que usa la app (filtros guardados, scouting, notas…), no cualquier nombre.
+        allow write: if isAuth() && (isAdmin() || (request.auth.uid == userId
+          && collectionId in ['saved_filters', 'scout_searches', 'scout_usage', 'notifications', 'tactics', 'notes', 'ratings']));
       }
 
       // ── EDITOR PES 2021 ───────────────────────────────────────

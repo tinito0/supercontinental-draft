@@ -17,7 +17,7 @@ import {
 } from '../supabase/functions/_shared/youthDraft.js';
 
 export {
-  isYouthDraftEligible, youthDraftPoolIds, youthDraftPath, isYouthDraftLock,
+  isYouthDraftEligible, youthDraftPoolIds, youthDraftPath, youthDraftPoolPath, poolOf, isYouthDraftLock,
   YOUTH_DRAFT_RULE_TEXT, YOUTH_DRAFT_EDITED_MIN_OVR, YOUTH_DRAFT_EDITED_MAX_OVR, YOUTH_DRAFT_MAX_POOL,
 } from '../supabase/functions/_shared/youthDraft.js';
 
