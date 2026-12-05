@@ -30,7 +30,7 @@ jobs:
       - run: npm ci --no-audit --no-fund
       # Catalog in sync with jugadores.json, shared constants, market logic, «Cambiar manager».
       - run: npx vitest run tests/marketFunction.test.js tests/clubTransfer.test.js tests/budgetCalculations.test.js --reporter=default --reporter=github-actions
-      - uses: supabase/setup-cli@1dedf2c611547ede7232d26866dd3c56ab903bbb # v1.7.3
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
         with:
           version: latest
       - name: Deploy market

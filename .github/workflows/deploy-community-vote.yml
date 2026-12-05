@@ -28,7 +28,7 @@ jobs:
       - run: npm ci --no-audit --no-fund
       # Vote rules, windows and the fixture/bracket paths the function shares with the app.
       - run: npx vitest run tests/communityVote.test.js tests/communityVoteWindows.test.js tests/bracketModel.test.js --reporter=default --reporter=github-actions
-      - uses: supabase/setup-cli@1dedf2c611547ede7232d26866dd3c56ab903bbb # v1.7.3
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
         with:
           version: latest
       - name: Deploy community-vote
