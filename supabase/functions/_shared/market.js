@@ -11,7 +11,7 @@ import { marketStateAt } from './marketTime.js';
 import { LOCKS_INDEX_DOC, writeLocksIndex } from './locksIndex.js';
 import { isOfferExpired } from './offerExpiry.js';
 import { isTeamApproved, PENDING_APPROVAL_MESSAGE } from './membership.js';
-import { isYouthDraftEligible, isYouthDraftLock, youthDraftPath, youthDraftPoolIds, YOUTH_DRAFT_RULE_TEXT } from './youthDraft.js';
+import { isYouthDraftEligible, isYouthDraftLock, poolOf, youthDraftPath, youthDraftPoolIds, youthDraftPoolPath, YOUTH_DRAFT_RULE_TEXT } from './youthDraft.js';
 
 export class MarketError extends Error {
   /** `code` and `details` reach the client next to the message, for errors the app reacts to (lineup.js). */
@@ -42,6 +42,7 @@ export function marketPaths(appId) {
     transfers: `${base}/public/data/transfers`,
     transfer: transferId => `${base}/public/data/transfers/${transferId}`,
     youthDraft: youthDraftPath(appId),
+    youthDraftPool: youthDraftPoolPath(appId),
   };
 }
 
@@ -89,9 +90,10 @@ export async function signPlayer({ tx, appId, catalog, user, playerId, isFranchi
   if (!player) throw new MarketError('Jugador no encontrado en la base de datos.', 404);
   const lockId = String(player.Id);
 
-  const [market, team, profile, lock, youthDraft] = await Promise.all([
+  const [market, team, profile, lock, youthDraft, youthPool] = await Promise.all([
     tx.get(paths.market), tx.get(paths.team(user.uid)), tx.get(paths.profile(user.uid)), tx.get(paths.lock(lockId)),
     tx.get(paths.youthDraft),
+    tx.get(paths.youthDraftPool),
   ]);
   if (!team || !profile) throw new MarketError('Tu equipo no está configurado. Volvé a iniciar sesión.', 409);
   if (!user.isAdmin && !isTeamApproved(team.data)) throw new MarketError(PENDING_APPROVAL_MESSAGE, 403);
@@ -104,7 +106,7 @@ export async function signPlayer({ tx, appId, catalog, user, playerId, isFranchi
     throw new MarketError('Solo se permiten fichajes de Jugadores Franquicia en este momento.', 403);
   }
   // Picked or not, a prospect of the published pool only joins a club through the youth draft.
-  if (youthDraftPoolIds(youthDraft?.data).has(lockId)) {
+  if (youthDraftPoolIds({ pool: poolOf(youthDraft?.data, youthPool?.data) }).has(lockId)) {
     throw new MarketError('Este jugador está en el draft de promesas: no se ficha en el mercado.', 409);
   }
   if (lock) {
@@ -347,16 +349,17 @@ export async function releasePlayer({ tx, appId, user, playerId, now = new Date(
 export async function pickYouthDraft({ tx, appId, catalog, user, playerId, now = new Date() }) {
   const paths = marketPaths(appId);
   const lockId = String(playerId);
-  const [draft, team, profile, lock] = await Promise.all([
-    tx.get(paths.youthDraft), tx.get(paths.team(user.uid)), tx.get(paths.profile(user.uid)), tx.get(paths.lock(lockId)),
+  const [draft, poolDoc, team, profile, lock] = await Promise.all([
+    tx.get(paths.youthDraft), tx.get(paths.youthDraftPool), tx.get(paths.team(user.uid)), tx.get(paths.profile(user.uid)), tx.get(paths.lock(lockId)),
   ]);
+  const pool = poolOf(draft?.data, poolDoc?.data);
   if (!draft) throw new MarketError('El draft de promesas todavía no se publicó.', 409);
   if (!team || !profile) throw new MarketError('Tu equipo no está configurado. Volvé a iniciar sesión.', 409);
   if (!isTeamApproved(team.data)) throw new MarketError(PENDING_APPROVAL_MESSAGE, 403);
   const picks = draftPicks(draft.data);
   if (draft.data.turnTeamId !== user.uid) throw new MarketError('Todavía no es tu turno en el draft de promesas.', 403);
   if (picks[user.uid] !== undefined) throw new MarketError('Tu club ya eligió su promesa.', 409);
-  if (!youthDraftPoolIds(draft.data).has(lockId)) throw new MarketError('Ese jugador no está en el draft de promesas.', 409);
+  if (!youthDraftPoolIds({ pool }).has(lockId)) throw new MarketError('Ese jugador no está en el draft de promesas.', 409);
   const takenByPick = Object.values(picks).some(id => String(id) === lockId);
   if (lock || takenByPick) throw new MarketError('Esa promesa ya fue elegida por otro club.', 409);
   const player = getCatalogPlayer(catalog, lockId);
@@ -368,13 +371,18 @@ export async function pickYouthDraft({ tx, appId, catalog, user, playerId, now =
   const at = now.toISOString();
   const teamName = profile.data.teamName || team.data.teamName || 'Equipo';
   // The prospect may be renamed in the PES editor: the feed uses the published name.
-  const entry = (Array.isArray(draft.data.pool) ? draft.data.pool : []).find(item => String(item?.id) === lockId);
+  const entry = pool.find(item => String(item?.id) === lockId);
   const playerName = typeof entry?.name === 'string' && entry.name.trim() ? entry.name.trim() : player.Name;
   const draftLock = { lockedBy: user.uid, teamName, lockedAt: at, isFranchise: false, isDraftee: true };
   tx.create(paths.lock(lockId), draftLock);
   writeLocksIndex(tx, paths.locksIndex, { [lockId]: draftLock });
   // The REST update masks top-level fields, so the whole `picks` map is replaced, not merged.
-  tx.update(paths.youthDraft, { picks: { ...picks, [user.uid]: player.Id }, turnTeamId: null, updatedAt: at });
+  // pickedPool: the chosen sheet becomes public (the rest of the pool stays private).
+  const pickedPool = (Array.isArray(draft.data.pickedPool) ? draft.data.pickedPool : []).filter(item => String(item?.id) !== lockId);
+  tx.update(paths.youthDraft, {
+    picks: { ...picks, [user.uid]: player.Id }, turnTeamId: null, updatedAt: at,
+    pickedPool: entry ? [...pickedPool, entry] : pickedPool,
+  });
   tx.update(paths.team(user.uid), { marketUpdatedAt: at });
   tx.create(paths.transfer(tx.newId()), {
     playerId: player.Id,
@@ -415,7 +423,8 @@ export async function undoYouthDraftPick({ tx, appId, user, teamId, now = new Da
   }
   feed.filter(entry => entry.data.isDraftee === true).forEach(entry => tx.delete(paths.transfer(entry.id)));
   const remaining = Object.fromEntries(Object.entries(picks).filter(([key]) => key !== teamId));
-  tx.update(paths.youthDraft, { picks: remaining, turnTeamId: teamId, updatedAt: at });
+  const pickedPool = (Array.isArray(draft.data.pickedPool) ? draft.data.pickedPool : []).filter(item => String(item?.id) !== lockId);
+  tx.update(paths.youthDraft, { picks: remaining, turnTeamId: teamId, updatedAt: at, pickedPool });
 
   return { teamId, playerId: numericId };
 }

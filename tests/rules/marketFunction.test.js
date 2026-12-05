@@ -399,6 +399,19 @@ describe('youth draft', () => {
     await expectMarketError(accept('buyer', 'o2'), /promesas no son transferibles/);
   });
 
+  it('reads the pool from the private document and makes only the chosen sheet public', async () => {
+    const poolPath = `${base}/public/data/config/youthDraftPool`;
+    await setDraft({ pool: [], poolSize: 2 });
+    await seed(db => setDoc(doc(db, poolPath), { pool: [{ id: 7000, ovr: 85, name: 'JJ Gabriel' }, { id: 7001, ovr: 84 }] }));
+    await expectMarketError(sign('mallory', 7001), /draft de promesas/);
+    await expect(pick('buyer', 7000)).resolves.toMatchObject({ playerName: 'JJ Gabriel' });
+    const draft = await read(draftPath);
+    expect(draft.pickedPool).toEqual([{ id: 7000, ovr: 85, name: 'JJ Gabriel' }]);
+    expect(draft.pool).toEqual([]);
+    await undo('admin', 'buyer');
+    expect((await read(draftPath)).pickedPool).toEqual([]);
+  });
+
   it('the admin undoes a pick: lock, feed and roster entry go, and the turn goes back to that team', async () => {
     await setDraft();
     await pick('buyer', 7000);

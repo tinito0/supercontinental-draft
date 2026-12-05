@@ -108,6 +108,8 @@ export const GeneralAdminSection = memo(function GeneralAdminSection({
       operations.push(youthDraftKept
         ? { type: 'set', ref: youthDraftRef, data: youthDraftKept }
         : { type: 'delete', ref: youthDraftRef });
+      // The pool's sheets (private document) go with the published pool.
+      operations.push({ type: 'delete', ref: doc(db, youthDraftPoolPath(APP_ID)) });
 
       // Borrar subcolecciones de mensajes de cada oferta
       const offerMessagesPromises = offers.docs.map(offerDoc =>
