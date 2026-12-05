@@ -76,7 +76,7 @@ function acceptBatch(db, accepter, { amount = 11000000, status = 'accepted' } = 
 
 describe('public team documents', () => {
   it('a manager can update the visual fields and formation of their own team', async () => {
-    await assertSucceeds(setDoc(team(as('mallory'), 'mallory'), { teamName: 'M', logoUrl: 'x', formation: '4-4-2', roster: [] }, { merge: true }));
+    await assertSucceeds(setDoc(team(as('mallory'), 'mallory'), { teamName: 'M', logoUrl: '/logo.webp', formation: '4-4-2', roster: [] }, { merge: true }));
   });
 
   it("a manager cannot change another team's budget, roster or whitelist", async () => {
@@ -466,6 +466,9 @@ describe('write validation (OWASP)', () => {
     await assertSucceeds(updateDoc(team, { logoUrl: '/Logos_equipos/Portland.webp' }));
     await assertFails(updateDoc(team, { logoUrl: 'javascript:alert(1)' }));
     await assertFails(updateDoc(team, { logoUrl: 'http://tracker.example/p.gif' }));
+    await assertFails(updateDoc(team, { logoUrl: 'data:image/svg+xml,<svg/>' }));
+    await assertSucceeds(updateDoc(team, { logoUrl: 'Logos_equipos/Portland.webp' }));
+    await assertSucceeds(updateDoc(team, { logoUrl: '' }));
     await assertFails(updateDoc(team, { crestHdUrl: 'https://x.example/a.png' }));
   });
 

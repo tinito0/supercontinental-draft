@@ -10,9 +10,10 @@ service cloud.firestore {
       return value is string && value.size() <= max;
     }
 
-    // Imagen de un equipo: un link https o un archivo del propio sitio (/logo.webp). Ni http, ni data:, ni javascript:.
+    // Imagen de un equipo: vacía, un link https o un archivo del propio sitio (/logo.webp, Logos_equipos/x.webp).
+    // Ni http, ni data:, ni javascript: (un esquema lleva ':', que la ruta local no admite).
     function isImageRef(value) {
-      return isShortText(value, 500) && (value.matches('https://[^\\s]+') || value.matches('/[A-Za-z0-9_][A-Za-z0-9_./-]*'));
+      return isShortText(value, 500) && (value == '' || value.matches('https://[^\\s]+') || value.matches('/?[A-Za-z0-9_][A-Za-z0-9_./-]*'));
     }
 
     // App admin: the hardcoded UID, the `admin` claim, or the PES super_admin role. The role counts through
