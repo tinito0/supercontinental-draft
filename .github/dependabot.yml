@@ -1,0 +1,8 @@
+# Actions are pinned to commit SHAs (Semgrep audit, Dec 2026): a moved tag or branch can't change what runs with
+# the deploy secrets. Dependabot proposes the updates as PRs, with the new SHA and version comment.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
