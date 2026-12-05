@@ -8,7 +8,7 @@
     "dev": "vite",
     "prebuild": "node scripts/build-players-compact.mjs && node scripts/build-franchise-index.mjs",
     "build": "vite build",
-    "postbuild": "node scripts/build-share-pages.mjs",
+    "postbuild": "node scripts/build-share-pages.mjs && node scripts/prune-dist.mjs",
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",

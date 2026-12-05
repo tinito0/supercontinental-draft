@@ -16,25 +16,9 @@ import { BroadcastBracket } from './tournament/BroadcastBracket.jsx';
 import { OverlayErrorBoundary } from './broadcast/OverlayErrorBoundary.jsx';
 import { Presence, SceneSwitch } from './broadcast/Presence.jsx';
 
-export const DEFAULT_BROADCAST_OVERLAY = {
-  scene: 'live',
-  matchId: '',
-  homeTeamId: '',
-  awayTeamId: '',
-  homeTeamName: '',
-  awayTeamName: '',
-  homeScore: '0',
-  awayScore: '0',
-  matchStatus: 'EN VIVO',
-  clock: '00:00',
-  competitionLabel: 'SuperContinental League',
-  roundLabel: '',
-  headline: 'SuperContinental League',
-  subheadline: 'Transmisión oficial',
-  ticker: 'Bienvenidos a la transmisión de la SuperContinental League.',
-  showLowerThird: true,
-  showTicker: true,
-};
+import { DEFAULT_BROADCAST_OVERLAY } from '../utils/broadcastOverlayDefaults.js';
+
+export { DEFAULT_BROADCAST_OVERLAY };
 
 const MATCH_SCENE_TITLES = { previa: 'Previa', descanso: 'Entretiempo', final: 'Final' };
 export const NO_MATCH_TEXT = 'Próximo partido a confirmar';

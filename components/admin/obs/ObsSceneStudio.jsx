@@ -2,7 +2,7 @@ import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from '
 import { Clapperboard, Radio, Save, Undo2 } from 'lucide-react';
 import { serverTimestamp } from 'firebase/firestore';
 import { useReportDirty } from '../../../hooks/useUnsavedGuard.js';
-import { DEFAULT_BROADCAST_OVERLAY } from '../../BroadcastOverlay.jsx';
+import { DEFAULT_BROADCAST_OVERLAY } from '../../../utils/broadcastOverlayDefaults.js';
 import { BroadcastStage } from '../../broadcast/BroadcastStage.jsx';
 import { BroadcastOverlayLive } from '../../broadcast/BroadcastOverlayLive.jsx';
 import { OverlayPopupAdmin } from '../OverlayPopupAdmin.jsx';
