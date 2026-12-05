@@ -54,7 +54,7 @@ const CSV = path.resolve(__dirname, '../../scripts/jugadores_exportados.csv');
 describe('playerExtraLayout (real Player.bin)', () => {
   it.skipIf(!hasPesdb || !fs.existsSync(CSV))('equals the EJOGC export for every player', () => {
     const table = loadBinDatabase(readPesdb(['Player.bin'])).tables.player;
-    const lines = fs.readFileSync(CSV, 'utf8').replace(/^﻿/, '').split(/\r?\n/).filter(Boolean);
+    const lines = fs.readFileSync(CSV, 'utf8').replace(/^\uFEFF/, '').split(/\r?\n/).filter(Boolean);
     const header = lines[0].split(';');
     const rows = lines.slice(1).map(l => l.split(';')).filter(r => table.has(Number(r[0])));
     expect(rows.length).toBeGreaterThan(1000);

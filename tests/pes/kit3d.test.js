@@ -58,7 +58,7 @@ describe('kit texture lookup order', () => {
   it('reads a chosen game folder or kit-server folder, matching paths case-insensitively', async () => {
     const file = (rel, text = 'x') => ({ name: rel.split('/').pop(), webkitRelativePath: rel, arrayBuffer: async () => new TextEncoder().encode(text).buffer });
     const game = await readerFromFiles([
-      file('PES/content/kit-server/map.txt', '114, "Ligue 1\PSG"'),
+      file('PES/content/kit-server/map.txt', '114, "Ligue 1\\PSG"'),
       file('PES/content/kit-server/Ligue 1/PSG/p1/u0114p1_name.ftex', 'name'),
       file('PES/livecpk/UML_Kits/Asset/model/character/uniform/texture/#windx11/u0114p1.ftex', 'kit'),
     ]);
