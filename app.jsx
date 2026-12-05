@@ -17,7 +17,7 @@ import { missedOfferNotifications } from './utils/missedEvents.js';
 import { InstallPopup } from './components/InstallPopup.jsx';
 import { ToastStack } from './components/ToastStack.jsx';
 import { NotificationsPanel } from './components/NotificationsPanel.jsx';
-import { DEFAULT_BROADCAST_OVERLAY } from './components/BroadcastOverlay.jsx';
+import { DEFAULT_BROADCAST_OVERLAY } from './utils/broadcastOverlayDefaults.js';
 import { normalizeTournamentView } from './utils/tournamentViews.js';
 import { saveTournamentEdit } from './services/tournamentService.js';
 import { getMentionedTeamIds, hasTransferIntent } from './utils/managerChatUtils.js';
