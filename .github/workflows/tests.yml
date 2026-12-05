@@ -28,6 +28,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --no-audit --no-fund
+      # Errors only (undefined variables, hooks out of order); warnings are a backlog.
+      - run: npm run lint
       - run: npx vitest run --reporter=default --reporter=github-actions --reporter=json --outputFile.json=vitest-unit.json
       - if: always()
         run: node scripts/ci-test-summary.mjs vitest-unit.json unit

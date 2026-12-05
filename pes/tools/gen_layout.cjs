@@ -10,7 +10,7 @@ const RENAME={POS:"registeredPosition",GK:"posGK",CB:"posCB",LB:"posLB",RB:"posR
 const camel=s=>RENAME[s]||camel0(s);
 const camel0=s=>s.replace(/^[A-Z]+(?=[A-Z][a-z])|^[A-Z]/,m=>m.toLowerCase()).replace(/[^A-Za-z0-9]/g,"");
 // TEAM
-const T=fs.readFileSync(S+"/dec/Team.raw");const tl=fs.readFileSync(csvPath,"utf8").replace(/^﻿/,"").split(/\r?\n/).filter(Boolean);const th=tl[0].split(";");const trows=tl.slice(1).map(l=>l.split(";"));
+const T=fs.readFileSync(S+"/dec/Team.raw");const tl=fs.readFileSync(csvPath,"utf8").replace(/^\uFEFF/,"").split(/\r?\n/).filter(Boolean);const th=tl[0].split(";");const trows=tl.slice(1).map(l=>l.split(";"));
 const tById=new Map();for(let i=0;i<T.length/1532;i++)tById.set(T.readUInt32LE(i*1532+8),i*1532);
 const team=[];C.tables._2002.forEach((e,i)=>{if(!e.length)return;const isBool=trows.some(r=>r[i]==="True"||r[i]==="False");let d=kindOf(e,isBool);let ok=0;for(const r of trows){if(same(readVal(T,tById.get(+r[0]),d),r[i]))ok++}
  if(ok<trows.length&&d.kind==="uint"){const d2={...d,signed:true};let ok2=0;for(const r of trows)if(same(readVal(T,tById.get(+r[0]),d2),r[i]))ok2++;if(ok2>ok){d=d2;ok=ok2}}

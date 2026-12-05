@@ -38,7 +38,8 @@ still provides Auth, Firestore, rules and Storage. Firebase Hosting (`supercont-
 Firebase Auth authorized domains and the Supabase secrets `MARKET_ALLOWED_ORIGINS`, `COMMUNITY_ALLOWED_ORIGINS` and
 `OVERLAY_SITE_URL`.
 
-There is no linter or type checker; plain JS/JSX, ES modules. Env vars: copy `.env.example` to `.env`
+`npm run lint` (ESLint 9, `eslint.config.js`) fails on errors (undefined variables, hooks out of order) and runs in CI;
+warnings (unused vars, hook deps) are a backlog. No type checker; plain JS/JSX, ES modules. Env vars: copy `.env.example` to `.env`
 (Firebase `VITE_FIREBASE_*`; Supabase vars are only needed for PES textures; `VITE_APPCHECK_SITE_KEY` turns on
 Firebase App Check with reCAPTCHA v3, `config/firebaseCore.js`). The CSP in `vercel.json` is enforced: a new external
 script, frame or connection host has to be added there.

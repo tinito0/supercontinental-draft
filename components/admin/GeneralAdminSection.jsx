@@ -5,7 +5,7 @@ import { APP_ID } from '../../utils/constants.js';
 import { profileResetData, teamResetData, canResetSeason, youthDraftResetData } from '../../utils/seasonReset.js';
 import { commitBatchOperations } from './commitBatchOperations.js';
 import { blankWindow, formToWindows, validateWindows, windowsToForm } from '../../utils/marketWindowsForm.js';
-import { youthDraftPath } from '../../supabase/functions/_shared/youthDraft.js';
+import { youthDraftPath, youthDraftPoolPath } from '../../supabase/functions/_shared/youthDraft.js';
 import { BaseModal } from '../ui/BaseModal.jsx';
 
 export const GeneralAdminSection = memo(function GeneralAdminSection({

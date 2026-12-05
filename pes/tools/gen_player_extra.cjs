@@ -27,7 +27,7 @@ const N = P.length / RECORD;
 const byId = new Map();
 for (let i = 0; i < N; i++) byId.set(P.readUInt32LE(i * RECORD + 8), i * RECORD);
 
-const lines = fs.readFileSync(csvPath, 'utf8').replace(/^﻿/, '').split(/\r?\n/).filter(Boolean);
+const lines = fs.readFileSync(csvPath, 'utf8').replace(/^\uFEFF/, '').split(/\r?\n/).filter(Boolean);
 const header = lines[0].split(';');
 const rows = lines.slice(1).map(l => l.split(';')).filter(r => byId.has(Number(r[0])));
 
