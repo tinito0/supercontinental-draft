@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { memo, useMemo } from 'react';
 import { Search } from 'lucide-react';
 import { PageHeader } from '../ui/PageHeader.jsx';
 import { Alert } from '../ui/Alert.jsx';
@@ -38,7 +38,7 @@ function ResultsSkeleton({ viewMode }) {
  * Marketplace tab ("Mercado de pases"): header, toolbar, alerts, recommendations and the virtualized results.
  * The page (#main-content) is the only scroller; state lives in app.jsx.
  */
-export function MarketplaceView({
+export const MarketplaceView = memo(function MarketplaceView({
   isActive, isMobileViewport,
   filters, setFilters, resetFilters, onClearSearchAndFilters, onOpenFilters,
   sortConfig, setSortConfig, viewMode, setViewMode, density, setDensity,
@@ -136,4 +136,4 @@ export function MarketplaceView({
       )}
     </div>
   );
-}
+});
