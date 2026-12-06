@@ -108,6 +108,7 @@ export function ScoutGuidedTutorial({ steps, isOpen, onClose }) {
       window.removeEventListener('resize', handleReposition);
       window.removeEventListener('scroll', handleReposition, true);
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- updatePosition reads the current step; re-binding per render would reset the listeners
   }, [activeStep, isOpen, stepIndex]);
 
   useEffect(() => {

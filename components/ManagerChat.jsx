@@ -107,7 +107,7 @@ export const ManagerChat = memo(function ManagerChat({
       }
       restoredScrollRef.current = true;
     });
-  }, [isVisible, chatId]);
+  }, [isVisible, scrollKey, bottomKey]);
 
   useEffect(() => {
     if (!isVisible || !restoredScrollRef.current) return;
@@ -119,6 +119,7 @@ export const ManagerChat = memo(function ManagerChat({
   useEffect(() => {
     if (!isVisible) return undefined;
     return () => persistScrollPosition();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- saves on hide or chat change only, not on every render
   }, [isVisible, scrollKey, bottomKey]);
 
   useEffect(() => {

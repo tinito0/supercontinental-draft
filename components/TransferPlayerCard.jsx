@@ -1,5 +1,5 @@
 import React, { memo, useState } from 'react';
-import { ArrowRight, BadgeDollarSign } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { DEFAULT_LOGO } from '../utils/constants.js';
 import { formatPriceShort, getFlagUrl } from '../utils/helpers.js';
 import { playerPlaceholder } from '../utils/playerPlaceholder.js';

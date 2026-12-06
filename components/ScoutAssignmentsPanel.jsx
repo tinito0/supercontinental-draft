@@ -7,7 +7,7 @@ import { PageHeader } from './ui/PageHeader.jsx';
 import { Alert } from './ui/Alert.jsx';
 import { Button } from './ui/Button.jsx';
 import { Tabs, tabPanelProps } from './ui/Tabs.jsx';
-import { buildResultsAsync, positionGroups, RESULT_COUNT_MIN, RESULT_COUNT_MAX } from '../utils/scoutEngine.js';
+import { buildResultsAsync, positionGroups } from '../utils/scoutEngine.js';
 import { PLAYING_STYLE_GROUPS, PLAYING_STYLE_POSITIONS } from '../utils/playerGlossary.js';
 import { toMillis } from '../utils/scoutView.js';
 import { ScoutGuidedTutorial, SCOUT_TUTORIAL_STEPS } from './scouting/ScoutGuidedTutorial.jsx';
@@ -226,6 +226,7 @@ export const ScoutAssignmentsPanel = memo(function ScoutAssignmentsPanel({
           resolvingRef.current.delete(search.id);
         }
       });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- showStatusMessage left out on purpose (see the catch above)
   }, [addNotification, allPlayers, clockTick, db, playerLocks, scoutSearchesRef, searches, scouts, userId]);
 
   const handleCreate = async (event) => {

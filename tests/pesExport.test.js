@@ -58,7 +58,7 @@ describe('utils/pesExport', () => {
       const mockCsvContent = 'Id;Name;JapaneseName;LatinName;Country;Height;Weight;Age\n100;Messi;Lionel Messi;MESSI;ARG;170;72;36\n200;Ronaldo;Cristiano Ronaldo;RONALDO;POR;187;83;39';
 
       const progressUpdates = [];
-      const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+      vi.spyOn(globalThis, 'fetch').mockResolvedValue({
         ok: true,
         headers: new Map([['content-length', String(mockCsvContent.length)]]),
         text: async () => mockCsvContent,

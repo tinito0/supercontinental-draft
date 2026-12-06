@@ -187,7 +187,7 @@ export const TransferFeed = memo(function TransferFeed({ db, isVisible, shouldPr
   const [transfers, setTransfers] = useState([]);
   const [news, setNews] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [releasedIds, setReleasedIds] = useState(() => new Set());
+  const [releasedIds] = useState(() => new Set());
   const releaseTimersRef = useRef({});
   const [filter, setFilter] = useState('all');
 

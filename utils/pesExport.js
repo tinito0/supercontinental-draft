@@ -2,7 +2,6 @@ import JSZip from 'jszip';
 import { FORMATIONS, DEFAULT_TACTICS } from './constants.js';
 import { normalizeFormationStates, exportVariants, toGameCoords, PES_POSITION_MAP } from './formationStates.js';
 
-let cachedMasterCsv = null;
 let masterCsvHeaders = '';
 let masterPlayersMap = null; // Map<playerId, rawCsvLine>
 
@@ -54,7 +53,6 @@ export async function loadMasterPesCsv(onProgress) {
         onProgress({ loaded: text.length, total: text.length, percent: 100 });
       }
     }
-    cachedMasterCsv = text;
 
     const lines = text.split(/\r?\n/);
     masterCsvHeaders = lines[0] || '';

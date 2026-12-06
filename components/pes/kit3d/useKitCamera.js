@@ -236,6 +236,7 @@ export function useKitCamera(canvasRef, { viewRef, fitRef, draw, intercept }) {
       ro.disconnect();
       for (const [type, fn] of listeners) c.removeEventListener(type, fn);
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- listeners are bound once per canvas; glideTo reads refs
   }, [canvasRef, viewRef, fitRef, startSpin]);
 
   return { glideTo, active, autoTurn, setAutoTurn };

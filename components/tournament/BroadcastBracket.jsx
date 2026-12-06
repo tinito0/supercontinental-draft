@@ -1,6 +1,5 @@
 import React, { memo, useMemo } from 'react';
 import { Trophy } from 'lucide-react';
-import { DEFAULT_LOGO } from '../../utils/constants.js';
 import { BracketBoard } from './BracketBoard.jsx';
 import {
   BROADCAST_METRICS,

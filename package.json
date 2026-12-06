@@ -10,7 +10,7 @@
     "build": "vite build",
     "postbuild": "node scripts/build-share-pages.mjs && node scripts/prune-dist.mjs",
     "preview": "vite preview",
-    "lint": "eslint . --quiet",
+    "lint": "eslint . --max-warnings 0",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:real": "vitest run --config vitest.real.config.js",

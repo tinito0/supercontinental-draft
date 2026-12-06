@@ -254,6 +254,7 @@ function ManagerPanel({ tournament, matches, teams }) {
   useEffect(() => {
     setSelected(null);
     setMyVote(round ? getMyVote('manager', round.roundId, resetRound) : null);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- reset per round id, not per new object of the same round
   }, [round?.roundId, resetRound]);
 
   const ranking = useMemo(() => managerRanking(round?.votes?.votes), [round?.votes]);

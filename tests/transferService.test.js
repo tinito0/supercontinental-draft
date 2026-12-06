@@ -1,11 +1,9 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import {
   getOfferAmount,
   appendHistory,
   buildOfferUpdate,
   counterTransferOffer,
-  rejectTransferOffer,
-  withdrawTransferOffer
 } from '../services/transferService.js';
 
 describe('services/transferService.js', () => {

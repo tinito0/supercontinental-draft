@@ -12,6 +12,10 @@ import { deleteYouthDraft, saveOrder, setTurn, undoRehearsalPick } from '../../s
 import { Tabs, tabPanelProps } from '../ui/Tabs.jsx';
 import { undoYouthDraftPick } from '../../services/marketService.js';
 
+// Fixed empty values, so the memos don't recompute on every render while there is no draft.
+const NO_ENTRIES = [];
+const NO_PICKS = {};
+
 function Crest({ team }) {
   return (
     <img src={team?.logoUrl || DEFAULT_LOGO} alt="" width={32} height={32} className="w-8 h-8 object-contain shrink-0"
@@ -48,9 +52,9 @@ function YouthDraftControls({ allTeams, showStatusMessage, test }) {
   const [busy, setBusy] = useState(null);
   const [addId, setAddId] = useState('');
 
-  const pool = Array.isArray(draft?.pool) ? draft.pool : [];
-  const order = Array.isArray(draft?.order) ? draft.order : [];
-  const picks = draft?.picks && typeof draft.picks === 'object' ? draft.picks : {};
+  const pool = Array.isArray(draft?.pool) ? draft.pool : NO_ENTRIES;
+  const order = Array.isArray(draft?.order) ? draft.order : NO_ENTRIES;
+  const picks = draft?.picks && typeof draft.picks === 'object' ? draft.picks : NO_PICKS;
   const poolById = useMemo(() => new Map(pool.map(entry => [String(entry.id), entry])), [pool]);
   const approvedTeams = useMemo(() => Object.entries(allTeams || {})
     .filter(([, team]) => isTeamApproved(team))

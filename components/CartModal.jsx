@@ -26,7 +26,6 @@ import {
   counterTransferOffer,
   withdrawTransferOffer,
   getOfferAmount,
-  appendHistory,
 } from '../services/transferService.js';
 
 // ─── CartMiniPlayerCard ─────────────────────────────────────────────────────

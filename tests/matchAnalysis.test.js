@@ -7,7 +7,6 @@ import {
 import { xAtLateral } from '../utils/pitchGeometry.js';
 
 const clock = (period, minute, second = 0) => ({ period, minute, second });
-const n = SERIES_STATS.length;
 // Fila de la serie: [tiempo, minuto, ...local, ...visitante] con los valores dados por nombre.
 const seriesRow = (period, minute, home = {}, away = {}) => [
   period, minute, ...SERIES_STATS.map(k => home[k] || 0), ...SERIES_STATS.map(k => away[k] || 0),

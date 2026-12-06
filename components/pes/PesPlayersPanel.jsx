@@ -61,6 +61,7 @@ export function PesPlayersPanel({ pes, onApply, appPlayers = [] }) {
       : { id, name: ws.edit.readPlayer(id).name, inEdit: true, inBin: false, ovr: ovr(id) }));
     const rest = table ? table.ids().filter(id => !inEdit.has(id)).map(id => ({ id, name: table.get(id, 'name'), pos: positionName(table.get(id, 'registeredPosition')), inBin: true, ovr: ovr(id) })) : [];
     return [...first, ...rest];
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- version is the recompute trigger, not read inside
   }, [ws, table, version, appById]);
 
   const { results, truncated } = useMemo(() => {

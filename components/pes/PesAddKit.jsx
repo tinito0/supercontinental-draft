@@ -14,7 +14,9 @@ export function PesAddKit({ kits, teamId, version, onApply, onCreated }) {
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
 
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- version is the recompute trigger, not read inside
   const templates = useMemo(() => kits.kitsOf(teamId).filter(k => k.category === category), [kits, teamId, category, version]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- version is the recompute trigger, not read inside
   const sections = useMemo(() => Object.keys(kits.orderSections(teamId, category)).filter(s => s !== 'default' || kits.orderSections(teamId, category).default.length), [kits, teamId, category, version]);
   const name = kits.nextKitName(teamId, category);
   const source = templates.some(t => t.kit === from) ? from : templates[0]?.kit || '';
