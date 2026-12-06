@@ -6,3 +6,7 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    # One PR a month with every action update, instead of one per action (they conflict with each other).
+    groups:
+      actions:
+        patterns: ["*"]
