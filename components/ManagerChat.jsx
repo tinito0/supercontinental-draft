@@ -4,6 +4,7 @@ import { BaseModal } from './ui/BaseModal.jsx';
 import { useModalDialog } from '../hooks/useModalDialog.js';
 import { DEFAULT_LOGO } from '../utils/constants.js';
 import { getTeamMentionOptions, hasTransferIntent, normalizeChatText } from '../utils/managerChatUtils.js';
+import { useChatMessages } from '../utils/chatStore.js';
 
 const CHAT_TUTORIAL_KEY = 'managerChatTutorialSeen';
 const CHAT_SPAM_KEY = 'managerChatSendTimes';
@@ -21,13 +22,13 @@ function getMessageDate(value) {
 export const ManagerChat = memo(function ManagerChat({
   isVisible,
   onClose,
-  messages,
   allTeams,
   userId,
   userProfile,
   onSendMessage,
   chatId = 'manager',
 }) {
+  const messages = useChatMessages();
   const [text, setText] = useState('');
   const [isSending, setIsSending] = useState(false);
   const [showTutorial, setShowTutorial] = useState(false);

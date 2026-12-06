@@ -3,6 +3,7 @@ import { X } from 'lucide-react';
 import { StatusAlert } from './StatusAlert.jsx';
 import { getPosColorClass } from '../utils/helpers.js';
 import { useExitAnimation, usePresenceList } from '../hooks/usePresence.js';
+import { useStatusMessage, useSigningToasts, closeStatus, dismissSigning } from '../utils/toastStore.js';
 
 // One corner for every transient message: the status alert and the rivals' signings used to be two separate fixed
 // boxes in the same spot, so the alert covered the newest signing. Entry and exit are in index.css (.toast).
@@ -80,7 +81,11 @@ function SigningToast({ toast, onOpen, onDismiss }) {
  * every width (on tablets the tray reaches the right corner).
  * The status alert sits last, nearest the corner.
  */
-export const ToastStack = memo(function ToastStack({ statusMessage, onCloseStatus, signingToasts, onOpenSigning, onDismissSigning, isAboveTray }) {
+export const ToastStack = memo(function ToastStack({ onOpenSigning, isAboveTray }) {
+  const statusMessage = useStatusMessage();
+  const signingToasts = useSigningToasts();
+  const onCloseStatus = closeStatus;
+  const onDismissSigning = dismissSigning;
   const items = useMemo(() => {
     const list = signingToasts.map(toast => ({ key: toast.toastId, kind: 'signing', toast }));
     if (statusMessage?.text) {

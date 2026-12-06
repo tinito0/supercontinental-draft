@@ -8,6 +8,7 @@ import { Stat } from './ui/Stat.jsx';
 import { Button } from './ui/Button.jsx';
 import { EmptyState } from './ui/EmptyState.jsx';
 import { GOLD_CUP_PLACES, LEAGUE_POINTS, LEAGUE_SIZE, teamMatchResult } from '../utils/competitionRules.js';
+import { useSigningToasts } from '../utils/toastStore.js';
 
 const sameName = (a, b) => (a || '').trim().toLowerCase() === (b || '').trim().toLowerCase();
 const goalDiff = t => (Number(t.gf) || 0) - (Number(t.gc) || 0);
@@ -98,7 +99,6 @@ export const OverviewTab = memo(function OverviewTab({
   allTeams = {},
   setActiveTab,
   onPlayerClick,
-  signingToasts = [],
   isLoading = false,
 }) {
   const teamName = userProfile?.teamName || 'Mi Equipo';
@@ -140,6 +140,7 @@ export const OverviewTab = memo(function OverviewTab({
 
   const topPlayers = useMemo(() => [...ownedCart].sort((a, b) => (b.OVR_CALCULADO || 0) - (a.OVR_CALCULADO || 0)).slice(0, 5), [ownedCart]);
   const averageOvr = useMemo(() => (ownedCart.length ? Math.round(ownedCart.reduce((acc, p) => acc + (p.OVR_CALCULADO || 0), 0) / ownedCart.length) : 0), [ownedCart]);
+  const signingToasts = useSigningToasts();
   const lastSigning = signingToasts.length ? signingToasts[signingToasts.length - 1]?.playerName : null;
   const match = nextMatch || lastMatch;
 

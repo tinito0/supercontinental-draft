@@ -16,6 +16,8 @@ import { isTeamApproved } from './supabase/functions/_shared/membership.js';
 import { missedOfferNotifications } from './utils/missedEvents.js';
 import { InstallPopup } from './components/InstallPopup.jsx';
 import { ToastStack } from './components/ToastStack.jsx';
+import { showStatus, pushSigning } from './utils/toastStore.js';
+import { setChatMessages } from './utils/chatStore.js';
 import { NotificationsPanel } from './components/NotificationsPanel.jsx';
 import { DEFAULT_BROADCAST_OVERLAY } from './utils/broadcastOverlayDefaults.js';
 import { normalizeTournamentView } from './utils/tournamentViews.js';
@@ -299,7 +301,6 @@ function App() {
   const clubTab = ['players', 'offers', 'sent', 'history', 'stats'].includes(searchParams.get('tab'))
     ? searchParams.get('tab')
     : 'players';
-  const [signingToasts, setSigningToasts] = useState([]);
   const [isTutorialVisible, setIsTutorialVisible] = useState(false);
   const [isFiltrosModalVisible, setIsFiltrosModalVisible] = useState(false);
   const [isCartVisible, setIsCartVisible] = useState(false);
@@ -330,22 +331,7 @@ function App() {
     }
     prevSelectedPlayerIdRef.current = selectedPlayerId;
   }, [selectedPlayerId, restoreMarketplaceScroll]);
-  const [statusMessage, setStatusMessage] = useState({ type: '', text: '' });
-  const statusMessageTimeoutRef = useRef(null);
-  const showStatusMessage = useCallback((type, text) => {
-    if (statusMessageTimeoutRef.current) clearTimeout(statusMessageTimeoutRef.current);
-    setStatusMessage({ type, text });
-    if (type !== 'loading') {
-      statusMessageTimeoutRef.current = setTimeout(() => setStatusMessage({ type: '', text: '' }), 3000);
-    }
-  }, []);
-  useEffect(() => () => {
-    if (statusMessageTimeoutRef.current) clearTimeout(statusMessageTimeoutRef.current);
-  }, []);
-  const closeStatusMessage = useCallback(() => setStatusMessage({ type: '', text: '' }), []);
-  const dismissSigningToast = useCallback(toastId => {
-    setSigningToasts(prev => prev.filter(t => t.toastId !== toastId));
-  }, []);
+  const showStatusMessage = showStatus;
   const [compareList, setCompareList] = useState([]);
   const [isComparisonModalVisible, setIsComparisonModalVisible] = useState(false);
   const [installPrompt, setInstallPrompt] = useState(null);
@@ -360,7 +346,6 @@ function App() {
   const [sortConfig, setSortConfig] = useState(initialSort);
   const [isNotificationPanelOpen, setIsNotificationPanelOpen] = useState(false);
   const [notifications, setNotifications] = useState([]);
-  const [chatMessages, setChatMessages] = useState([]);
   const [isManagerChatVisible, setIsManagerChatVisible] = useState(false);
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
 
@@ -1080,21 +1065,14 @@ function App() {
 
           // Mostrar toast interactivo solo si lo fichó un rival
           if (lockData.lockedBy && lockData.lockedBy !== userId) {
-            setSigningToasts(prevToasts => [
-              {
-                toastId,
-                playerId: player.Id,
-                playerName: player.Name,
-                teamName: lockData.teamName || 'Equipo',
-                ovr: player.OVR_CALCULADO,
-                pos: player.POS_NOMBRE,
-              },
-              ...prevToasts.filter(t => t.toastId !== toastId)
-            ].slice(0, 2));
-
-            setTimeout(() => {
-              setSigningToasts(prevToasts => prevToasts.filter(t => t.toastId !== toastId));
-            }, 4000);
+            pushSigning({
+              toastId,
+              playerId: player.Id,
+              playerName: player.Name,
+              teamName: lockData.teamName || 'Equipo',
+              ovr: player.OVR_CALCULADO,
+              pos: player.POS_NOMBRE,
+            });
 
             // Si lo fichó un rival, agregamos notificación con ID determinístico
             addNotification({
@@ -1559,6 +1537,10 @@ function App() {
   }, [activeTab, allPlayers, cart, playerLocks, remainingBudget, userProfile, draftBlockedIds]);
 
   // Las fuentes de OBS (/overlay, ?mode=obs|table|bracket) no llegan acá: main.jsx las monta en screens/ObsScreen.jsx.
+  // Stable, so the memoized MarketplaceView skips app re-renders that don't touch the market.
+  const clearSearchAndFilters = useCallback(() => setFilters(initialFilters), []);
+  const openFiltersModal = useCallback(() => openModalRoute('filters'), [openModalRoute]);
+
   if (location.pathname.startsWith('/torneo')) {
     if (!isAuthReady) {
       return <LoadingScreen message="Cargando torneo..." />;
@@ -1773,7 +1755,6 @@ function App() {
                     allTeams={allTeams}
                     setActiveTab={setActiveTab}
                     onPlayerClick={handleOpenPlayerModal}
-                    signingToasts={signingToasts}
                     isLoading={isLoading || tournamentStatus === 'loading'}
                   />
                 </div>
@@ -1794,8 +1775,8 @@ function App() {
                 filters={filters}
                 setFilters={setFilters}
                 resetFilters={resetFilters}
-                onClearSearchAndFilters={() => setFilters(initialFilters)}
-                onOpenFilters={() => openModalRoute('filters')}
+                onClearSearchAndFilters={clearSearchAndFilters}
+                onOpenFilters={openFiltersModal}
                 sortConfig={sortConfig}
                 setSortConfig={setSortConfig}
                 viewMode={viewMode}
@@ -2246,7 +2227,6 @@ function App() {
       <ManagerChat
         isVisible={isManagerChatVisible || modalRoute === 'chat'}
         onClose={() => closeModalRoute(setIsManagerChatVisible)}
-        messages={chatMessages}
         allTeams={allTeams}
         userId={userId}
         userProfile={userProfile}
@@ -2314,14 +2294,7 @@ function App() {
       </BaseModal>
 
       {/* TOASTS — global feedback and rivals' signings, one stack */}
-      <ToastStack
-        statusMessage={statusMessage}
-        onCloseStatus={closeStatusMessage}
-        signingToasts={signingToasts}
-        onOpenSigning={handleToastClick}
-        onDismissSigning={dismissSigningToast}
-        isAboveTray={compareList.length > 0}
-      />
+      <ToastStack onOpenSigning={handleToastClick} isAboveTray={compareList.length > 0} />
     </>
   );
 }
