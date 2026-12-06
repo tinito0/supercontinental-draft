@@ -1,7 +1,7 @@
-import React, { useState, useEffect, useMemo, useCallback, useDeferredValue, memo, useRef, Suspense } from 'react';
-import { DETAILED_STAT_KEYS, PLAYER_SKILLS_MAP, FILTER_SKILL_KEYS, DEFAULT_BUDGET, DEFAULT_LOGO, ADMIN_USER_ID, ADMIN_USER_IDS, APP_ID } from './utils/constants.js';
+import React, { useState, useEffect, useMemo, useCallback, useDeferredValue, useRef, Suspense } from 'react';
+import { DETAILED_STAT_KEYS, PLAYER_SKILLS_MAP, FILTER_SKILL_KEYS, DEFAULT_BUDGET, DEFAULT_LOGO, APP_ID } from './utils/constants.js';
 import { isFranchiseEligible, FRANCHISE_RULE_TEXT } from './supabase/functions/_shared/franchise.js';
-import { formatPriceShort, formatMoney, normalizarString, getPosColorClass, getStatAndOvrColorClass, getFlagUrl, getRegionById } from './utils/helpers.js';
+import { formatPriceShort, formatMoney, normalizarString, getStatAndOvrColorClass, getRegionById } from './utils/helpers.js';
 import { fetchRawPlayers, buildMarketPlayers } from './utils/playerCatalog.js';
 import { sortMarketPlayers } from './utils/marketFilters.js';
 import { LeftSidebar } from './components/LeftSidebar.jsx';
@@ -48,7 +48,6 @@ import { TournamentPublicState } from './components/tournament/TournamentPublicS
 import { ConfirmHost, confirmAction } from './components/ui/ConfirmDialog.jsx';
 import { MarketplaceView } from './components/marketplace/MarketplaceView.jsx';
 import { YouthDraftPanel } from './components/marketplace/YouthDraftPanel.jsx';
-import { playerPlaceholder } from './utils/playerPlaceholder.js';
 
 // Lazy loading modals and heavy screens
 const LoginScreen = React.lazy(() => import('./screens/LoginScreen.jsx').then(m => ({ default: m.LoginScreen })));
@@ -105,31 +104,21 @@ const CommandPalette = React.lazy(() => importCommandPalette().then(m => ({ defa
 
 import {
   X,
-  Trash2,
   AlertTriangle,
   ArrowLeftRight,
-  Loader2,
 } from 'lucide-react';
 
 
 import {
-  onAuthStateChanged,
-  signInWithCustomToken,
-  signOut
-} from "firebase/auth";
-import {
   doc,
-  getDoc,
   setDoc,
   onSnapshot,
   collection,
   addDoc,
-  getDocs,
   serverTimestamp,
   where,
   or,
   query,
-  deleteDoc,
   orderBy,
   limit
 } from "firebase/firestore";
@@ -198,71 +187,6 @@ function LoadingScreen({ message, error }) {
     </div>
   );
 }
-
-const InfoPill = memo(function InfoPill({ label, value, colorClass = '', icon }) {
-  return (
-    <span
-      className={`
-                bg-overlay text-ink border border-line/20 rounded-md px-3 py-1 text-sm font-medium 
-                flex items-center space-x-1 whitespace-nowrap shadow-sm
-                ${colorClass}
-            `}
-    >
-      {icon}
-      {label && <span className="text-ink-3">{label}:</span>}
-      <span className="font-semibold">{value}</span>
-    </span>
-  );
-});
-
-const MiniPlayerCard = memo(function MiniPlayerCard({ player, countryMap, onRemove, onCardClick }) {
-  const ovrColorClass = getStatAndOvrColorClass(player.OVR_CALCULADO);
-  const posClass = getPosColorClass(player.POS_NOMBRE);
-  const countryFlagUrl = getFlagUrl(player.Country1);
-
-  return (
-    <div className="flex items-center p-2 bg-raised rounded-lg space-x-2 border border-line/20">
-      <button
-        onClick={onCardClick}
-        disabled={!onCardClick}
-        className="flex items-center space-x-2 flex-grow min-w-0 text-left transition disabled:cursor-default rounded-lg hover:enabled:bg-overlay p-1 -m-1"
-      >
-        <img
-          src={`/fotos_jugadores/${player.Id}.webp`}
-          alt={player.Name}
-          loading="lazy"
-          className="w-8 h-8 sm:w-10 sm:h-10 object-cover rounded-full flex-shrink-0"
-          onError={(e) => {
-            e.target.onerror = null;
-            e.target.src = playerPlaceholder(player.Name.substring(0, 1));
-          }}
-        />
-        <div className="flex-grow min-w-0">
-          <div className="flex items-center space-x-2">
-            <img src={countryFlagUrl} alt="" className="w-4 h-3 rounded-sm" onError={(e) => { e.target.style.display = 'none'; }} />
-            <span className="text-sm font-semibold text-ink truncate">{player.Name}</span>
-          </div>
-          <div className="flex items-center space-x-2 mt-1">
-            <span className={`flex-shrink-0 w-6 h-6 sm:w-7 sm:h-7 flex items-center justify-center rounded-full font-bold text-xs ${ovrColorClass}`}>
-              {player.OVR_CALCULADO}
-            </span>
-            <span className={`text-xs font-bold text-slate-900 px-2 py-0.5 rounded-md ${posClass}`}>
-              {player.POS_NOMBRE}
-            </span>
-          </div>
-        </div>
-        <span className="text-xs sm:text-sm font-bold text-success-soft w-16 text-right flex-shrink-0 pr-2">
-          {formatPriceShort(player.Precio)}
-        </span>
-      </button>
-      {onRemove && (
-        <button type="button" onClick={onRemove} aria-label={`Quitar a ${player.Name}`} className="text-danger-soft transition-colors min-w-11 min-h-11 grid place-items-center rounded-full hover:bg-danger/10 flex-shrink-0">
-          <Trash2 className="w-5 h-5" aria-hidden="true" />
-        </button>
-      )}
-    </div>
-  );
-});
 
 // ── Route mapping constants (module scope, never recreated) ──
 const pathToTab = {
@@ -370,9 +294,7 @@ function App() {
   const [broadcastOverlayData, setBroadcastOverlayData] = useState(DEFAULT_BROADCAST_OVERLAY);
   const [isTournamentModalVisible, setIsTournamentModalVisible] = useState(false);
   const getTournamentDocRef = useCallback(() => doc(db, `artifacts/${APP_ID}/public/data/tournament/official`), []);
-  const searchParams = useMemo(() => (
-    new URLSearchParams(typeof window !== 'undefined' ? window.location.search : '')
-  ), [location.search]);
+  const searchParams = useMemo(() => new URLSearchParams(location.search), [location.search]);
   const initialTab = normalizeTournamentView(searchParams.get('tab') || 'groups');
   const clubTab = ['players', 'offers', 'sent', 'history', 'stats'].includes(searchParams.get('tab'))
     ? searchParams.get('tab')
@@ -480,7 +402,6 @@ function App() {
   const [unreadChatCount, setUnreadChatCount] = useState(0);
   const [shouldPrefetchTransfers, setShouldPrefetchTransfers] = useState(false);
   const [areNotificationsWarmed, setAreNotificationsWarmed] = useState(false);
-  const [activityFeed, setActivityFeed] = useState([]);
   const [incomingOffers, setIncomingOffers] = useState([]);
   const [sentOffers, setSentOffers] = useState([]);
   const [offerHistory, setOfferHistory] = useState([]);
@@ -508,9 +429,7 @@ function App() {
     needsGoogleLinking,
     setNeedsGoogleLinking,
     authError,
-    setAuthError,
     marketStatus,
-    setMarketStatus,
     handleLogout: authLogout,
   } = useAuth({
     auth,
@@ -626,7 +545,7 @@ function App() {
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isShortcutsHelpOpen, isNotificationPanelOpen, selectedPlayerId, handleClosePlayerModal, isComparisonModalVisible, location.pathname, closeModalRoute, isSidebarOpen, isMobileViewport]);
+  }, [isShortcutsHelpOpen, setIsShortcutsHelpOpen, isNotificationPanelOpen, selectedPlayerId, handleClosePlayerModal, isComparisonModalVisible, location.pathname, closeModalRoute, isSidebarOpen, isMobileViewport]);
 
   // Network connection status detection (Audit section 12, 13, 20)
   useEffect(() => {
@@ -734,6 +653,7 @@ function App() {
   // instante en que una ventana abre o cierra. setTimeout acepta hasta ~24,8 días; más lejos, se reprograma.
   const [marketClock, setMarketClock] = useState(0);
   // marketClock in the deps is the tick that re-reads the clock at each change.
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- marketClock is the recompute trigger, not read inside
   const marketState = useMemo(() => marketStateAt(marketStatus), [marketStatus, marketClock]);
   const nextMarketChangeAt = nextMarketChange(marketState)?.getTime() ?? null;
   useEffect(() => {
@@ -855,7 +775,7 @@ function App() {
       navigate('/my-team?tab=offers');
       return;
     }
-  }, [navigate, openModalRoute]);
+  }, [navigate, openModalRoute, handleOpenPlayerModal]);
 
   const handleToastClick = useCallback((toast) => {
     if (!toast) return;
@@ -1149,7 +1069,6 @@ function App() {
       isLocksInitializedRef.current = true;
       return;
     }
-    const newEvents = [];
     // Detectar NUEVOS fichajes (locks que no existían antes)
     Object.entries(playerLocks).forEach(([playerId, lockData]) => {
       const lockKey = `${playerId}-${lockData.lockedBy || 'locked'}`;
@@ -1158,17 +1077,6 @@ function App() {
         const player = playerById.get(String(playerId));
         if (player) {
           const toastId = `toast-${playerId}-${lockData.lockedBy || Date.now()}`;
-
-          newEvents.push({
-            id: toastId,
-            type: 'signing',
-            playerName: player.Name,
-            teamName: lockData.teamName || 'Equipo',
-            ovr: player.OVR_CALCULADO,
-            pos: player.POS_NOMBRE,
-            price: player.Precio,
-            timestamp: new Date(),
-          });
 
           // Mostrar toast interactivo solo si lo fichó un rival
           if (lockData.lockedBy && lockData.lockedBy !== userId) {
@@ -1202,26 +1110,6 @@ function App() {
         }
       }
     });
-    // Detectar LIBERACIONES (locks que ya no existen)
-    Object.entries(prev).forEach(([playerId, lockData]) => {
-      if (!playerLocks[playerId]) {
-        const player = playerById.get(String(playerId));
-        if (player) {
-          newEvents.push({
-            id: `${playerId}-${Date.now()}-release`,
-            type: 'release',
-            playerName: player.Name,
-            teamName: lockData.teamName || 'Equipo',
-            ovr: player.OVR_CALCULADO,
-            pos: player.POS_NOMBRE,
-            timestamp: new Date(),
-          });
-        }
-      }
-    });
-    if (newEvents.length > 0) {
-      setActivityFeed(prev => [...newEvents, ...prev].slice(0, 30)); // Keep last 30
-    }
     prevLocksRef.current = { ...playerLocks };
   }, [isLocksLoaded, playerLocks, allPlayers, playerById, userId, addNotification]);
 

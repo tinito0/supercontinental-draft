@@ -75,6 +75,7 @@ function SlotRow({ slot, state, editable, cfg, onImport }) {
 }
 
 function FontLibrary({ kits, version, cfg, editable, onAssign }) {
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- version is the recompute trigger, not read inside
   const lib = useMemo(() => fontLibrary(kits), [kits, version]);
   return (
     <div className="grid gap-2 sm:grid-cols-2">

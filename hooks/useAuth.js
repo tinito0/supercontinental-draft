@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { onAuthStateChanged, signOut, signInWithCustomToken } from 'firebase/auth';
-import { doc, getDoc, setDoc, writeBatch, onSnapshot } from 'firebase/firestore';
+import { getDoc, setDoc, writeBatch, onSnapshot } from 'firebase/firestore';
 import {
   ADMIN_USER_ID,
   ADMIN_USER_IDS,
@@ -242,6 +242,7 @@ export function useAuth({
       unsubscribeAuth();
       unsubscribeMarket();
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the auth listener subscribes once; showNotification is not needed to re-subscribe
   }, [auth, db, firebaseInitializationError, getMarketStatusDocRef, getPrivateProfileRef, getPublicTeamRef, setAppError, setIsLoading]);
 
   const handleLogout = useCallback(async () => {

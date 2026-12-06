@@ -58,6 +58,7 @@ export function PesTeamWorkspace({ pes, teamId, onTeamChange, section, onSection
   const focusOnShow = useRef(null);
 
   const leagueIds = useMemo(() => wsDoc?.leagueTeamIds || [], [wsDoc?.leagueTeamIds]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- version is the recompute trigger, not read inside
   const rows = useMemo(() => listTeams(ws, { leagueTeamIds: leagueIds, drafts, savedOps }), [ws, version, drafts, savedOps, leagueIds]);
   const row = rows.find(r => r.id === teamId) || null;
 

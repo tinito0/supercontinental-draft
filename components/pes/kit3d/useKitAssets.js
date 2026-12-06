@@ -72,7 +72,7 @@ export function useKitAssets({ kits, teamId, kit, version, workspaceId, uid, can
 
   useEffect(() => { setShare(null); }, [teamId, kit]);
 
-  const pending = state.of === kitKey && !state.loading ? shareableAssets(state.assets) : [];
+  const pending = useMemo(() => (state.of === kitKey && !state.loading ? shareableAssets(state.assets) : []), [state, kitKey]);
   const shareKit = useCallback(async () => {
     if (!pending.length) return;
     setShare({ busy: true });

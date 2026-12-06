@@ -22,7 +22,7 @@ export function useStoredChoice(key, options) {
     } catch {
       // Preference only: the UI keeps working without storage.
     }
-    // options is a literal array per call site; its contents never change.
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- options is a literal array per call site; its contents never change
   }, [key]);
 
   return [value, update];

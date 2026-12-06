@@ -1,6 +1,6 @@
 import React, { memo, useState, useMemo, useEffect, useCallback, useRef } from 'react';
-import { X, Eye, MinusCircle, DollarSign, Lock, CheckCircle, ChevronRight, PieChart, Shield, Zap, Activity, Trash2, AlertTriangle, Handshake, Crown, Star } from 'lucide-react';
-import { Radar, Bar, Doughnut } from 'react-chartjs-2';
+import { X, Eye, DollarSign, Lock, Trash2, AlertTriangle, Handshake, Crown, Star } from 'lucide-react';
+import { Radar } from 'react-chartjs-2';
 import '../utils/chartSetup.js';
 import { BaseModal } from './ui/BaseModal.jsx';
 import { useModalDialog } from '../hooks/useModalDialog.js';
@@ -11,7 +11,7 @@ import {
   formatPriceShort,
   getFlagUrl
 } from '../utils/helpers.js';
-import { STATS_JUGADOR_CAMPO, STATS_PORTERO, DETAILED_STAT_KEYS, PLAYER_SKILLS_MAP, STAT_NAMES_MAP, COM_STYLE_KEYS } from '../utils/constants.js';
+import { STATS_JUGADOR_CAMPO, STATS_PORTERO, PLAYER_SKILLS_MAP, STAT_NAMES_MAP, COM_STYLE_KEYS } from '../utils/constants.js';
 import { isFranchiseEligible, FRANCHISE_RULE_TEXT } from '../supabase/functions/_shared/franchise.js';
 import { TransferProposalModal } from './TransferProposalModal.jsx';
 import { playerPlaceholder } from '../utils/playerPlaceholder.js';
@@ -439,6 +439,7 @@ export const PlayerModal = memo(function PlayerModal({
       setSimilarPlayers(getSimilarPlayers(player, allPlayers));
     }, 16);
     return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- recompute per player id, not per new object of the same player
   }, [player?.Id, allPlayers]);
 
   const handleDismissCelebration = useCallback(() => {

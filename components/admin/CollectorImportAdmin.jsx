@@ -8,6 +8,9 @@ import { applyCollectorImport, gameTeamIds, planCollectorImport } from '../../ut
 import { Alert } from '../ui/Alert.jsx';
 import { confirmAction } from '../ui/ConfirmDialog.jsx';
 
+// Fixed empty value, so the memos below don't recompute on every render while the map loads.
+const NO_TEAMS = {};
+
 // Partidos del juego → torneo (docs/TOURNAMENT_DATA_FLOW_AUDIT.md, punto 4): lista los partidos terminados que subió
 // el bridge, propone a qué partido de liga o cruce de copa van (utils/collectorImport.js) y, con el OK del admin, los
 // guarda con el mismo flujo del gestor del torneo (tabla recalculada y noticia). Nunca pisa un resultado cargado.
@@ -75,7 +78,7 @@ export const CollectorImportAdmin = memo(function CollectorImportAdmin({ tournam
   const isInline = variant === 'inline';
   const { matches, loading, error } = useLiveMatches();
   const { data: teamMapDoc } = usePesTeamMap();
-  const teamMap = teamMapDoc?.teams || {};
+  const teamMap = teamMapDoc?.teams || NO_TEAMS;
   const [shown, setShown] = useState(PAGE);
   const [busyKey, setBusyKey] = useState('');
   const [warnings, setWarnings] = useState([]);

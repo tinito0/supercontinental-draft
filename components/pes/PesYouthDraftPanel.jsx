@@ -11,7 +11,7 @@ import { isTeamApproved } from '../../supabase/functions/_shared/membership.js';
 import { useYouthDraft } from '../../hooks/useYouthDraft.js';
 import {
   candidateCheck, editedRating, isEditedOvrInRange, isPoolLocked, originalOvrOf, poolEntryFromSheet, publishCheck,
-  YOUTH_DRAFT_EDITED_MIN_OVR, YOUTH_DRAFT_EDITED_MAX_OVR,
+  YOUTH_DRAFT_EDITED_MIN_OVR,
 } from '../../utils/youthDraft.js';
 import { publishPool, saveCandidates, startRehearsal, unpublishPool } from '../../services/youthDraftService.js';
 import { positionName } from './players/playerFields.js';
@@ -50,6 +50,7 @@ export function PesYouthDraftPanel({ pes, appPlayers = [], allTeams }) {
   const appById = useMemo(() => new Map(appPlayers.map(p => [Number(p.Id), p])), [appPlayers]);
   const candidateIds = useMemo(() => (Array.isArray(draft?.candidates) ? draft.candidates.map(Number) : []), [draft]);
   // pes.version changes when an edit lands in the working copy, so the ratings follow the sheets.
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- pes.version is the recompute trigger, not read inside
   const rows = useMemo(() => candidateIds.map(id => readCandidate(id, table, appById)), [candidateIds, table, appById, pes.version]);
   const teamCount = Object.values(allTeams || {}).filter(isTeamApproved).length;
 

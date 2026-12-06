@@ -42,6 +42,7 @@ export function useBudget({ userProfile, baseBudget, playerLocks, userId, sentOf
   const franchisePlayerId = userProfile?.franchisePlayerId;
   // An offer that expires gives its money back at that moment: re-render then (offerExpiry.js).
   const [expiryTick, setExpiryTick] = useState(0);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- expiryTick is the recompute trigger, not read inside
   const nextExpiry = useMemo(() => nextOfferExpiry(sentOffers, userId, Date.now()), [sentOffers, userId, expiryTick]);
   useEffect(() => {
     if (!nextExpiry) return undefined;
@@ -50,6 +51,7 @@ export function useBudget({ userProfile, baseBudget, playerLocks, userId, sentOf
   }, [nextExpiry]);
   const { base, spent: totalCartCost, committed: committedInOffers, remaining } = useMemo(
     () => calculateBudget({ baseBudget: baseBudget ?? userProfile?.budget, playerLocks, userId, sentOffers, priceOf, franchisePlayerId, nowMs: Date.now() }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- expiryTick is the recompute trigger, not read inside
     [baseBudget, userProfile?.budget, playerLocks, userId, sentOffers, priceOf, franchisePlayerId, expiryTick],
   );
   const remainingBudget = userProfile ? remaining : 0;

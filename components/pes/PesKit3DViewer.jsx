@@ -97,6 +97,7 @@ export function PesKit3DViewer({ kits, teamId, kit, cfg, version, players = [], 
   const scene = useMemo(() => ({ light: opts.light, textured: TEXTURED, colors }), [opts.light, colors]);
 
   // A previewed collar belongs to the kit on screen.
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- reset only when the kit on screen changes
   useEffect(() => { setCollarPreview(null); setDraft({}); setSelected(null); setLetterSave(null); fabricMaps.setSource(null); }, [teamId, kit]);
 
   // Garment models: downloaded once per session, independent of the WebGL context.
@@ -171,6 +172,7 @@ export function PesKit3DViewer({ kits, teamId, kit, cfg, version, players = [], 
         : null,
     });
     draw();
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- rebuilds the model only when its geometry inputs change; draw and glRef are stable for this canvas
   }, [pack, cfg, render, opts.socks, opts.tuck, opts.captain, goalkeeper, epoch]);
 
   // Kit texture at its own resolution (up to 4096, and the GPU's limit) with name/numbers drawn with the kit's font
@@ -189,6 +191,7 @@ export function PesKit3DViewer({ kits, teamId, kit, cfg, version, players = [], 
   const composed = useMemo(() => {
     if (!cfg || typeof document === 'undefined') return { canvas: null, notes: [] };
     return composeKitTexture(tex.kit?.canvas || null, value, fonts, lettering, render, textureSize(Boolean(selected)), { highlight: selected });
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- recomposed only when the lettering settles (see the comment above), not on every new render object
   }, [tex, fonts, cfg, value, typed, opts.decals, decalKey, selected, epoch]);
   // Collar thumbnails only need the shirt: a texture that does not change while typing a name.
   const plainTexture = useMemo(() => (typeof document === 'undefined' || !cfg ? null : tex.kit?.canvas || fallbackKitTexture(value)), [tex, cfg, value]);
@@ -203,8 +206,10 @@ export function PesKit3DViewer({ kits, teamId, kit, cfg, version, players = [], 
     KitGL.setTex(R, 2, srmMap);
     KitGL.setTex(R, 3, tex.kit?.gloss || null);
     draw();
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- draw and glRef are stable for this canvas
   }, [composed, tex, pack, nrmMap, srmMap, epoch]);
 
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- draw is stable for this canvas
   useEffect(() => { draw(); }, [opts.light, opts.bump, opts.spec, opts.useNrm]);
 
   // Lettering on the model: with the «Letras» tab open, a left drag that starts on the name or a number moves it

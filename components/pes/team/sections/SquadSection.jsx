@@ -39,6 +39,7 @@ function duplicates(rows, key) {
 /** «Plantel»: dorsals per file. Adding or removing players stays in «Reemplazar equipo» and «Draft → PES». */
 export function SquadSection({ ws, version, teamId, access, modified, apply }) {
   // `version` marks changes inside the (mutable) working copy, so it is a dependency although unused.
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- version is the recompute trigger, not read inside
   const rows = useMemo(() => squadRows(ws, teamId), [ws, version, teamId]);
   const hasBin = Boolean(ws.bin?.tables.assignment);
   const hasEdit = Boolean(ws.edit?.teams.has(teamId));

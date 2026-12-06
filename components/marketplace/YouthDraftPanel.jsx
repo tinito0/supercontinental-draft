@@ -7,6 +7,10 @@ import { applyYouthDraft, nextTeamToPick } from '../../utils/youthDraft.js';
 import { pickYouthDraft } from '../../services/marketService.js';
 import { pickRehearsal } from '../../services/youthDraftService.js';
 
+// Fixed empty values, so the memos don't recompute on every render while there is no draft.
+const NO_ENTRIES = [];
+const NO_PICKS = {};
+
 function ProspectPhoto({ id, name }) {
   const [failed, setFailed] = useState(false);
   if (failed) {
@@ -44,8 +48,8 @@ function turnLine({ draft, userId, myPick, teamName, test }) {
  */
 export function YouthDraftPanel({ draft, playerById, userId, allTeams, onSelectPlayer, showStatusMessage, test = false, isAdmin = false }) {
   const [pendingId, setPendingId] = useState(null);
-  const pool = Array.isArray(draft?.pool) ? draft.pool : [];
-  const picks = draft?.picks && typeof draft.picks === 'object' ? draft.picks : {};
+  const pool = Array.isArray(draft?.pool) ? draft.pool : NO_ENTRIES;
+  const picks = draft?.picks && typeof draft.picks === 'object' ? draft.picks : NO_PICKS;
   const pickedBy = useMemo(() => new Map(Object.entries(picks).map(([teamId, playerId]) => [String(playerId), teamId])), [picks]);
   const rows = useMemo(() => [...pool].sort((a, b) => (Number(b.ovr) || 0) - (Number(a.ovr) || 0)), [pool]);
 

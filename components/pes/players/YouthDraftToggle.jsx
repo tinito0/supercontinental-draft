@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Card, ErrorText } from '../PesUi.jsx';
 import { Button } from '../../ui/Button.jsx';
-import { candidateCheck, editedRating, isEditedOvrInRange, YOUTH_DRAFT_EDITED_MIN_OVR, YOUTH_DRAFT_EDITED_MAX_OVR } from '../../../utils/youthDraft.js';
+import { candidateCheck, editedRating, isEditedOvrInRange, YOUTH_DRAFT_EDITED_MIN_OVR } from '../../../utils/youthDraft.js';
 import { saveCandidates } from '../../../services/youthDraftService.js';
 
 /**

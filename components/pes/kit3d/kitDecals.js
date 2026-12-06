@@ -6,7 +6,6 @@
 // PES2021.exe and its shaders, see pes/kits/kitDecalFormulas.js).
 import { printedNumber } from '../../../pes/kits/kitRenderConfig.js';
 import { digitLayout, digitCell, nameLayout, nameGlyph, nameScaleX } from '../../../pes/kits/kitDecalFormulas.js';
-/* eslint-disable */
 export const KitFont = (() => {
   const LET = { A: [18, 160], B: [188, 306], C: [336, 464], D: [496, 620], E: [648, 766], F: [776, 896], G: [912, 1040], H: [1064, 1188], I: [1200, 1282], J: [1296, 1402], K: [1420, 1548], L: [1568, 1680], M: [1698, 1868], N: [1880, 2022],
     O: [18, 160], P: [190, 306], Q: [336, 480], R: [512, 642], S: [670, 786], T: [818, 944], U: [968, 1096], V: [1120, 1264], W: [1282, 1472], X: [1488, 1618], Y: [1648, 1776], Z: [1808, 1936], '.': [1960, 2014], ' ': [2022, 2048] };
@@ -55,7 +54,6 @@ export const KitFont = (() => {
   }
   return { cell, glyph, drawText, SIZE };
 })();
-/* eslint-enable */
 
 /** Colour-only kit texture from config.txt colours, used when the real texture is not available. */
 export function fallbackKitTexture(value, S = 1024) {
